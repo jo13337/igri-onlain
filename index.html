@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>IgriOnlain - Лучшие мини игры онлайн БЕСПЛАТНО!!!</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="IgriOnlain - бесплатные мини-игры прямо в браузере. Без регистрации и СМС.">
+<meta name="keywords" content="игры, мини игры, играть онлайн, бесплатно, IgriOnlain">
+<meta property="og:title" content="IgriOnlain - Лучшие мини игры онлайн">
+<meta property="og:description" content="Бесплатные мини-игры прямо в браузере. Без регистрации и СМС.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loadbar" data-block="loadbar"><div id="loadfill"></div></div>
+<div id="snow" data-block="snow"></div>
+
+<div id="wrap">
+  <div class="win">▣ &nbsp; IgriOnlain.exe — Домашняя страничка <span>_ ▣ ×</span></div>
+
+  <!-- ВЕРХНЯЯ ПОЛОСКА -->
+  <div class="topbar" data-block="topbar">
+    <span data-block="clock" id="clock">--:--:--</span>
+    <span data-block="date" id="date"></span>
+    <span data-block="online">Онлайн: <b id="online">0</b></span>
+    <span data-btn="start"><a href="#" id="btn-start">Сделать стартовой</a></span>
+    <span data-btn="bookmark"><a href="#" id="btn-bookmark">Добавить в закладки</a></span>
+    <span data-btn="share"><a href="#" id="btn-share">Рассказать друзьям</a></span>
+    <label data-block="snow"><input type="checkbox" id="chk-snow"> Снег</label>
+    <label data-block="trail"><input type="checkbox" id="chk-trail"> Звёздочки за мышкой</label>
+  </div>
+
+  <!-- ШАПКА -->
+  <table class="header" width="100%" cellpadding="0" cellspacing="0">
+    <tr>
+      <td class="logo">
+        <span class="logo1" id="logo1"></span><span class="logo2" id="logo2"></span>
+        <div class="slogan" id="slogan"></div>
+        <div class="total" data-block="totalGames">Игр на сайте: <b id="total-games">0</b></div>
+      </td>
+      <td align="center" width="740">
+        <div class="ad" data-slot="leaderboard1"></div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- МЕНЮ -->
+  <div id="notice" class="ticker" hidden></div><div class="menu" id="menu" data-block="menu"></div>
+
+  <div class="ticker" data-block="ticker"><marquee id="ticker-text"></marquee></div>
+
+  <table width="100%" cellpadding="6" cellspacing="0" class="cols">
+    <tr valign="top">
+
+      <!-- ЛЕВАЯ -->
+      <td width="140" class="side">
+        <div class="box" data-block="categories">
+          <div class="box-title">Категории</div>
+          <ul class="navlist" id="catlist"></ul>
+        </div>
+        <div class="ad" data-slot="skyscraper"></div>
+        <div class="ad" data-slot="button1"></div>
+        <div class="ad" data-slot="button2"></div>
+        <div class="box"><div class="box-title">Техподдержка</div>
+          <div class="pad" id="support">Если игра тормозит, нажмите сюда.</div>
+          <div class="pad"><button class="btn" id="turbo">УСКОРИТЬ ПК</button></div></div>
+        <div class="box" data-block="joke">
+          <div class="box-title">Анекдот дня</div>
+          <div class="pad" id="joke"></div>
+          <div class="pad"><button class="btn btn-s" id="btn-joke" data-btn="jokeNext">Ещё анекдот</button></div>
+        </div>
+        <div class="ad" data-slot="button3"></div>
+      </td>
+
+      <!-- ЦЕНТР -->
+      <td class="main">
+        <h1 id="welcome-title"></h1>
+        <p id="welcome-text"></p>
+
+        <div class="ad" data-slot="banner1"></div>
+
+        <button id="again" hidden></button>
+        <div class="gotd" data-block="gotd">
+          <div class="gotd-title">&#9733; ИГРА ДНЯ &#9733;</div>
+          <div id="gotd"></div>
+        </div>
+
+        <h2><a name="games"></a><span id="games-title"></span></h2>
+
+        <div class="toolbar">
+          <input type="text" id="search" placeholder="Поиск игры..." aria-label="Поиск игры" data-block="search">
+          <select id="sort" aria-label="Сортировка" data-block="sort">
+            <option value="new">Сначала новые</option>
+            <option value="old">Сначала старые</option>
+            <option value="az">По алфавиту А-Я</option>
+            <option value="pop">Самые популярные</option>
+            <option value="rate">Лучшие по оценке</option>
+          </select>
+          <button class="btn" id="btn-random2" data-btn="randomSearch">Мне повезёт!</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn" id="btn-new" data-btn="onlyNew">Только новые</button>
+          <button class="btn" id="btn-view" data-btn="view">Вид: список</button>
+          <button class="btn" id="btn-reset" data-btn="resetFilters">Сбросить фильтры</button>
+        </div>
+        <div class="tabs" id="tabs" data-block="tabs"></div>
+        <div id="found" class="found"></div>
+
+        <div id="games"><i>Загрузка игр...</i></div>
+        <div id="pager" class="pager"></div>
+
+        <div class="ad" data-slot="banner2"></div>
+
+        <div data-block="news"><h2 id="news-title"></h2><p id="news-list"></p></div>
+
+        <div class="ad" data-slot="rectangle2"></div>
+
+        
+      </td>
+
+      <!-- ПРАВАЯ -->
+      <td width="320" class="side">
+        <div class="ad" data-slot="rectangle1"></div>
+
+        <div class="box" data-block="counter">
+          <div class="box-title">Счётчик</div>
+          <div class="pad" style="text-align:center">
+            Вы наш посетитель номер:<br>
+            <span id="counter" class="counter">000000</span><br>
+            <small><span id="fakeip">Модем набирает…</span></small>
+          </div>
+        </div>
+
+        <div class="box" data-block="top10">
+          <div class="box-title"><a name="top10"></a>Топ 10 игр</div>
+          <ol class="toplist" id="top10"></ol>
+          <div class="pad"><button class="btn btn-s" id="btn-reset-stats" data-btn="resetStats">Сбросить статистику</button></div>
+        </div>
+
+        <div class="ad" data-slot="rectangle3"></div>
+
+        <div class="box" data-block="favorites">
+          <div class="box-title">&#9733; Избранное</div>
+          <div class="pad" id="favlist"><i>Пусто. Нажми звёздочку у игры.</i></div>
+          <div class="pad"><button class="btn btn-s" id="btn-clear-favs" data-btn="clearFavs">Очистить избранное</button></div>
+        </div>
+
+        <div class="box" data-block="horoscope">
+          <div class="box-title">Гороскоп</div>
+          <div class="pad">
+            <select id="zodiac">
+              <option>Овен</option><option>Телец</option><option>Близнецы</option><option>Рак</option>
+              <option>Лев</option><option>Дева</option><option>Весы</option><option>Скорпион</option>
+              <option>Стрелец</option><option>Козерог</option><option>Водолей</option><option>Рыбы</option>
+            </select>
+            <div id="horo" style="margin-top:4px"></div>
+            <button class="btn btn-s" id="btn-horo" data-btn="horoNext">Другой прогноз</button>
+          </div>
+        </div>
+
+        <div class="box" data-block="weather">
+          <div class="box-title">Погода</div>
+          <div class="pad" id="weather"></div>
+        </div>
+
+        <div class="box" data-block="poll">
+          <div class="box-title">Опрос</div>
+          <form class="pad" id="poll"></form>
+        </div>
+
+        <div class="ad" data-slot="rectangle4"></div>
+        <div class="ad" data-slot="banner-small1"></div>
+        <div class="ad" data-slot="banner-small2"></div>
+      </td>
+
+    </tr>
+  </table>
+
+  <div class="ad" data-slot="leaderboard2"></div>
+
+  <div class="footer">
+    <div class="buttons88" id="badges" data-block="footerBadges"></div>
+    <p id="footer-text"></p>
+  </div>
+
+</div>
+
+<button class="btn" id="btn-top" data-btn="scrollTop">↑ Наверх</button>
+
+<!-- ПЛЕЕР -->
+<div id="player-bg">
+  <div id="player">
+    <div class="popup-bar">
+      <span id="player-title">Игра</span>
+      <span class="pbtns">
+        <button class="btn btn-s" id="player-fav" data-btn="playerFav">☆ В избранное</button>
+        <button class="btn btn-s" id="player-reload" data-btn="playerReload">↻ Заново</button>
+        <button class="btn btn-s" id="player-full" data-btn="playerFullscreen">⛶ На весь экран</button>
+        <button class="btn btn-s" id="player-new" data-btn="playerNewWindow">В новом окне</button>
+        <button class="btn btn-s" id="player-close" aria-label="Закрыть игру" title="Закрыть (Esc)">X</button>
+      </span>
+    </div>
+    <iframe id="player-frame" src="about:blank" title="Игра" allow="fullscreen; gamepad; autoplay" allowfullscreen
+            referrerpolicy="no-referrer"></iframe>
+  </div>
+</div>
+
+<!-- ПОПАП РЕКЛАМА -->
+<div id="popup-bg" data-block="popup">
+  <div id="popup">
+    <div class="popup-bar">
+      <span>Сообщение с веб-страницы</span>
+      <a href="#" id="popup-close">[X]</a>
+    </div>
+    <div class="ad" data-slot="popup"></div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="games-list.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

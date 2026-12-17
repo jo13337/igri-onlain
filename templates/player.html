@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<style>body{margin:0;background:black;color:yellow}iframe{width:100%;height:100dvh;border:0;display:block}output{position:fixed;bottom:0;background:navy}</style>
+<iframe title="{{title}}" allowfullscreen allow="gamepad; autoplay" sandbox="allow-scripts allow-pointer-lock allow-modals"></iframe>
+<output></output>
+<script>
+const frame=document.querySelector("iframe"),key={{key|tojson}},launch={{launch|tojson}};
+const warn=()=>document.querySelector("output").textContent="Браузер не дал записать сохранение.";
+function shim(rows){
+ const map=new Map(rows);
+ const save=()=>parent.postMessage({save:[...map]},"*");
+ Object.defineProperty(window,"localStorage",{value:{
+   getItem:k=>map.get(String(k))??null,
+   setItem(k,v){map.set(String(k),String(v));save()},
+   removeItem(k){map.delete(String(k));save()},
+   clear(){map.clear();save()},
+   key:i=>[...map.keys()][i]??null,
+   get length(){return map.size}
+ }});
+}
+async function run(){
+ if(!key){frame.src=launch;return}
+ const r=await fetch(launch);
+ if(!r.ok)throw Error();
+ const html=await r.text();
+ let previous=[];
+ try{previous=JSON.parse(localStorage.getItem(key)||"[]")}catch{warn()}
+ window.addEventListener("message",e=>{
+   if(e.source!==frame.contentWindow || e.origin!=="null")return;
+   const a=e.data?.save;
+   if(!Array.isArray(a)||a.length>512||!a.every(row=>Array.isArray(row)&&row.length===2&&row.every(v=>typeof v==="string")))return;
+   const json=JSON.stringify(a);
+   if(json.length>256000){warn();return}
+   try{localStorage.setItem(key,json)}catch{warn()}
+ });
+ const encoded=JSON.stringify(previous).replaceAll("<","\\u003c");
+ const base=new URL(".",r.url);
+ const scope=location.origin+"/build/"+base.pathname.split("/")[2]+"/";
+ if(base.origin!==location.origin||!/^\/build\/[a-f0-9]{32}\//.test(base.pathname))throw Error();
+ const policy='<meta http-equiv="Content-Security-Policy" content="default-src '+scope+'; script-src '+scope+' &apos;unsafe-inline&apos; &apos;unsafe-eval&apos; https://cdnjs.cloudflare.com https://cdn.tailwindcss.com; style-src '+scope+' &apos;unsafe-inline&apos; https://fonts.googleapis.com; img-src '+scope+' data: blob:; media-src '+scope+' data: blob:; font-src '+scope+' https://fonts.gstatic.com data:; base-uri '+scope+'"><base href="'+base.href+'">';
+ frame.srcdoc="<!doctype html>"+policy+"<script>("+shim.toString()+")("+encoded+")<\/script>"+html;
+}
+run().catch(()=>document.querySelector("output").textContent="Не удалось прочитать дискету.");
+</script>
+</html>
