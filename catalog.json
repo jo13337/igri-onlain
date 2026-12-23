@@ -1,0 +1,92 @@
+[
+  {
+    "id": "arena",
+    "title": "Фантомные Руки 3Д",
+    "genre": "Файтинг",
+    "description": "Выберите стенд и продержитесь на трёхмерной арене.",
+    "versions": [
+      {
+        "name": "v1",
+        "file": "games/Phantom_Fists_3D/v1/index.html",
+        "caption": ""
+      }
+    ],
+    "cover": "ads/Phantom_Fists_3D.html.jpg",
+    "isNew": false,
+    "folder": "Phantom_Fists_3D",
+    "defaultFile": "games/Phantom_Fists_3D/v1/index.html"
+  },
+  {
+    "id": "chess",
+    "title": "Шахматы ДЖО",
+    "genre": "Стратегия",
+    "description": "Шахматы со стендами для двоих или против компьютера.",
+    "versions": [
+      {
+        "name": "v1",
+        "file": "games/jojo-chess/v1/index.html",
+        "caption": ""
+      }
+    ],
+    "cover": "ads/jojo-chess.html.jpg",
+    "isNew": true,
+    "folder": "jojo-chess",
+    "defaultFile": "games/jojo-chess/v1/index.html"
+  },
+  {
+    "id": "guard",
+    "title": "Ночной страж",
+    "genre": "Тактика",
+    "description": "Защищайте базу и вызывайте поддержку с воздуха.",
+    "versions": [
+      {
+        "name": "v1",
+        "file": "games/night_guard/v1/index.html",
+        "caption": ""
+      }
+    ],
+    "cover": "ads/night_guard.html.jpg",
+    "isNew": false,
+    "folder": "night_guard",
+    "defaultFile": "games/night_guard/v1/index.html"
+  },
+  {
+    "id": "odyssey",
+    "title": "Одесса 9",
+    "genre": "Хоррор",
+    "description": "Запись с OdysseyCam. 29 августа 2011 года. Патроны на исходе.",
+    "versions": [
+      {
+        "name": "v1",
+        "file": "games/odyssey9/v1/index.html",
+        "caption": ""
+      }
+    ],
+    "cover": "ads/odyssey9.html.jpg",
+    "isNew": false,
+    "folder": "odyssey9",
+    "defaultFile": "games/odyssey9/v1/index.html"
+  },
+  {
+    "id": "cs2-dust2",
+    "title": "Тактическая Стрельба 2.0",
+    "genre": "Шутер",
+    "description": "В этой версии есть трактор «Беларус», фотостудия и AC-130.",
+    "versions": [
+      {
+        "name": "v1",
+        "caption": "",
+        "file": "games/counter_strike_2/v1/index.html"
+      }
+    ],
+    "isNew": false,
+    "folder": "counter_strike_2",
+    "defaultFile": "games/counter_strike_2/v1/index.html",
+    "cover": "games/counter_strike_2/v1/cover.jpg",
+    "alert": {
+      "id": "c0fb3a41-ae7c-422d-aed6-dcdf129974d1",
+      "at": "2026-12-23T13:11:27.791Z",
+      "text": "Новая игра! Тактическая Стрельба 2.0"
+    }
+  }
+]

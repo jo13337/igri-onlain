@@ -1,0 +1,82 @@
+
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #05080d;
+      font-family: 'Inter', sans-serif; color: #e2e8f0;
+    }
+    .mono { font-family: 'Share Tech Mono', monospace; }
+    #game-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 1;
+    }
+
+    #thermal-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 4;
+      display: none;
+      background: radial-gradient(circle at center, rgba(15, 35, 80, 0.08) 45%, rgba(2, 6, 23, 0.78) 100%);
+      box-shadow: inset 0 0 90px rgba(0, 140, 255, 0.25);
+    }
+    #thermal-scanlines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 5;
+      display: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.03) 0px,
+        rgba(255,255,255,0.03) 1px,
+        transparent 2px,
+        transparent 4px
+      );
+    }
+    #ac130-hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 6;
+      display: none;
+    }
+    #ac130-walk-hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 6;
+      display: none;
+    }
+    #damage-flash {
+      position: fixed; inset: 0; pointer-events: none; z-index: 7;
+      background: radial-gradient(circle, transparent 55%, rgba(220, 38, 38, 0.55) 100%);
+      opacity: 0; transition: opacity 0.12s ease-out;
+    }
+    #sniper-scope {
+      position: fixed; inset: 0; pointer-events: none; z-index: 6;
+      display: none;
+      background: radial-gradient(circle at center, transparent 24%, rgba(0,0,0,0.96) 26%);
+    }
+
+    .radio-screen {
+      background: linear-gradient(180deg, #0b1f14 0%, #07140d 100%);
+      box-shadow: inset 0 0 18px rgba(16, 185, 129, 0.35);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+    }
+    .radio-btn {
+      transition: all 0.15s ease;
+    }
+    .radio-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.35);
+    }
+    .radio-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .preset-card.active {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
+    }
+
+    @keyframes pulseAlarm {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .alarm-blink { animation: pulseAlarm 1s infinite; }
+    .mission-card.active {
+      border-color: #fbbf24;
+      background: rgba(245, 158, 11, 0.14);
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.2);
+    }
+    /* Прицел-перекрестие убран (маркер попадания остаётся) */
+    #ch-top, #ch-bottom, #ch-left, #ch-right, #ch-dot { display: none; }

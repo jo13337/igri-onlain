@@ -1,0 +1,461 @@
+{
+  "ticker": "**ВНИМАНИЕ!** Новые игры каждую неделю!!! Заходи чаще!!! Скачай бесплатно антивирус!!! Расскажи друзьям про IgriOnlain!!! Вы 1000000-й посетитель!!!",
+  "news": [
+    {
+      "id": "news-101",
+      "title": "#НОВОСТЬ!!!# Почта работает!",
+      "date": "23.12.2026",
+      "text": "Ищи новые игры и обновления в **«Входящих»**. Нажми **/** для поиска, а чтобы спрятать снег и баннеры, включи **тихий режим**.\n\nКстати, в «Шахматах ДЖО» теперь сохраняются настройки и рекорды. Кто побьёт свой?",
+      "alt": "Шахматы ДЖО, стартовая позиция",
+      "image": "ads/jojo-chess.html.jpg"
+    },
+    {
+      "id": "news-0",
+      "title": "Новое имя сайта",
+      "date": "26.11.2026",
+      "text": "Сайт теперь называется IgriOnlain! Добавлен поиск, рейтинги и избранное.",
+      "alt": "",
+      "image": ""
+    },
+    {
+      "id": "news-1",
+      "title": "Пополнение коллекции",
+      "date": "01.09.2026",
+      "text": "Добавлены новые игры. Спасибо что вы с нами!",
+      "alt": "",
+      "image": ""
+    }
+  ],
+  "weather": "Ваш город: **всегда лето!**",
+  "jokes": [
+    "- Алло, это интернет? - Нет, это модем. - А почему он орёт?",
+    "Скачал реферат. Оказалось - вирус. Теперь пишу реферат про вирусы.",
+    "Windows XP не тормозит. Она просто глубоко задумалась.",
+    "- Папа, а что такое ICQ? - Это когда 'уh-oh' и ты понял что тебе написали.",
+    "Поставил пароль 12345. Хакеры плачут.",
+    "Скорость интернета 56 кбит/с. Картинка загрузится к утру."
+  ],
+  "horoscopes": [
+    "Сегодня вам повезёт в играх. Не жмите на рекламу!",
+    "Звёзды советуют выбить рекорд в любимой игре.",
+    "Ожидается встреча с интересной игрой. Не пропустите!",
+    "Сегодня лучше не трогать системные файлы.",
+    "Вас ждёт большой выигрыш! (Нет, не в рекламе.)"
+  ],
+  "poll": {
+    "title": "Какие игры вам нравятся?",
+    "button": "Голосовать",
+    "thanks": "Спасибо за ваш голос!",
+    "options": [
+      "Аркады",
+      "Головоломки",
+      "Стрелялки"
+    ],
+    "id": "genres"
+  },
+  "support": "Если игра тормозит, нажмите сюда.",
+  "headings": {
+    "categories": "Категории",
+    "support": "Техподдержка",
+    "joke": "Анекдот дня",
+    "counter": "Счётчик",
+    "top10": "Топ 10 игр",
+    "favorites": "★ Избранное ★",
+    "horoscope": "Гороскоп",
+    "weather": "Погода",
+    "poll": "Опрос"
+  },
+  "ads": {
+    "leaderboard1": {
+      "enabled": true,
+      "rotate": false,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/leaderboard1.png",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "leaderboard2": {
+      "enabled": true,
+      "rotate": false,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/leaderboard2.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "banner1": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/banner.gif",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/leaderboard.png",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "banner2": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/banner.gif",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/leaderboard.png",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "banner-small1": {
+      "enabled": true,
+      "rotate": false,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "",
+          "url": "",
+          "video": false
+        }
+      ]
+    },
+    "banner-small2": {
+      "enabled": true,
+      "rotate": false,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "",
+          "url": "",
+          "video": false
+        }
+      ]
+    },
+    "skyscraper": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/skyscraper.png",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/leaderboard2.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "rectangle1": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/rectangle1.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/rectangle3.png",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "rectangle2": {
+      "enabled": true,
+      "rotate": false,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "",
+          "url": "",
+          "video": false
+        }
+      ]
+    },
+    "rectangle3": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 1,
+      "variants": [
+        {
+          "img": "ads/rectangle1.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/rectangle3.png",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "rectangle4": {
+      "enabled": true,
+      "rotate": false,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "",
+          "url": "",
+          "video": false
+        }
+      ]
+    },
+    "button1": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/button1.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/button3.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/button2.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "button2": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 1,
+      "variants": [
+        {
+          "img": "ads/button1.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/button2.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/button3.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "button3": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 2,
+      "variants": [
+        {
+          "img": "ads/button1.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/button2.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/button3.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "popup": {
+      "enabled": true,
+      "rotate": false,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/popup.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    }
+  },
+  "alerts": [
+    {
+      "id": "release-101",
+      "text": "Обновление v1.0.1! Теперь в новостях есть картинки и реакции.",
+      "at": "2026-12-23T08:01:50.192Z"
+    }
+  ],
+  "daily": "",
+  "design": {
+    "SITE": {
+      "title": "igriOnlain - Лучшие мини игры онлайн БЕСПЛАТНО!!!",
+      "description": "IgriOnlain - бесплатные мини-игры прямо в браузере. Без регистрации и СМС.",
+      "windowTitle": "IgriOnlain.exe — Домашняя страничка",
+      "logo1": "igri",
+      "logo2": "Onlain",
+      "slogan": "~ Лучшие мини-игры в интернете! ~ #igriOnlain!#",
+      "welcomeTitle": "Добро пожаловать на IgriOnlain!",
+      "welcomeText": "Самые **прикольные** мини-игры прямо в браузере. Никакой регистрации и СМС! #igriOnlain!#",
+      "announcement": "",
+      "gameOfDay": "★ ИГРА ДНЯ ★",
+      "gamesTitle": ":: Все игры ::",
+      "newsTitle": ":: Новости сайта ::",
+      "search": "Поиск игры...",
+      "play": "ИГРАТЬ >>",
+      "random": "Мне повезёт!",
+      "popupTitle": "Сообщение с веб-страницы",
+      "footerText": "© jo13337 · Igri Onlain. Все права на новые авторские материалы защищены.",
+      "newGames": "Только новые",
+      "reset": "Сбросить фильтры",
+      "again": "Запустить ещё раз",
+      "reload": "↻ Заново",
+      "full": "⛶ На весь экран",
+      "newWindow": "В новом окне",
+      "turbo": "УСКОРИТЬ ПК",
+      "jokeNext": "Ещё анекдот",
+      "horoNext": "Другой прогноз",
+      "bookmark": "Добавить в закладки",
+      "share": "Рассказать друзьям",
+      "start": "Сделать стартовой",
+      "scrollTop": "↑ Наверх",
+      "clearFavs": "Очистить избранное",
+      "resetStats": "Сбросить статистику"
+    },
+    "SHOW": {
+      "menu": true,
+      "totalGames": true,
+      "loadbar": true,
+      "topbar": true,
+      "clock": true,
+      "date": true,
+      "online": true,
+      "snow": true,
+      "trail": true,
+      "gotd": true,
+      "search": true,
+      "sort": true,
+      "tabs": true,
+      "news": true,
+      "categories": true,
+      "support": true,
+      "joke": true,
+      "counter": true,
+      "top10": true,
+      "favorites": true,
+      "horoscope": true,
+      "weather": true,
+      "poll": true,
+      "popup": true,
+      "ads": true
+    },
+    "BUTTONS": {
+      "start": true,
+      "bookmark": true,
+      "share": true,
+      "randomSearch": true,
+      "onlyNew": true,
+      "view": true,
+      "resetFilters": true,
+      "cardNewWindow": true,
+      "playerFav": true,
+      "playerReload": true,
+      "playerFullscreen": true,
+      "playerNewWindow": true,
+      "jokeNext": true,
+      "horoNext": true,
+      "clearFavs": true,
+      "resetStats": true,
+      "scrollTop": true
+    },
+    "COLORS": {
+      "sky": "#35147e",
+      "marquee": "#00ff00",
+      "blink": "#ff0000",
+      "welcome": "#c00070",
+      "blue1": "#4aa3ff",
+      "blue2": "#0a4aa8",
+      "menu1": "#ffe27a",
+      "menu2": "#ff9900",
+      "dark": "#123a7a",
+      "red": "#cc0000",
+      "link": "#0033cc"
+    },
+    "SETTINGS": {
+      "width": 1000,
+      "perPage": 12,
+      "top10Count": 10,
+      "favMax": 15,
+      "defaultSort": "new",
+      "defaultView": "list",
+      "snowCount": 35,
+      "snowDefaultOn": true,
+      "trailDefaultOn": true,
+      "trailEveryMs": 40,
+      "tickerSpeed": 4,
+      "popupDelaySec": 2,
+      "fakeAds": true,
+      "newsOpen": true
+    },
+    "menu": [
+      {
+        "text": "Главная",
+        "href": "#",
+        "go": "all"
+      },
+      {
+        "text": "Игры",
+        "href": "#games",
+        "go": "all"
+      },
+      {
+        "text": "Новости",
+        "href": "#news"
+      },
+      {
+        "text": "Топ 10",
+        "href": "#top10"
+      },
+      {
+        "text": "Случайная игра!",
+        "href": "#",
+        "action": "random"
+      },
+      {
+        "text": "Админка",
+        "href": "admin.html"
+      },
+      {
+        "text": "GitHub",
+        "href": "https://github.com/jo13337/igri-onlain"
+      },
+      {
+        "text": "Контакты",
+        "href": "https://github.com/jo13337/igri-onlain/issues"
+      }
+    ]
+  }
+}

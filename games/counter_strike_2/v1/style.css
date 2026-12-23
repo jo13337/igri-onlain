@@ -1,0 +1,386 @@
+/* Современный киберспортивный стиль Source 2 / CS2 HUD */
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b0e14;
+            font-family: 'Inter', sans-serif;
+            color: #f1f5f9;
+        }
+
+        .font-hud {
+            font-family: 'Rajdhani', sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container > canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            display: block;
+            width: 100vw !important;
+            height: 100vh !important;
+        }
+
+        /* Стеклянные панели CS2 */
+        .cs2-glass {
+            background: linear-gradient(135deg, rgba(16, 22, 32, 0.84), rgba(10, 14, 20, 0.90));
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+        }
+
+        .cs2-btn {
+            background: linear-gradient(180deg, rgba(38, 49, 68, 0.9), rgba(24, 32, 46, 0.95));
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #f8fafc;
+            padding: 8px 16px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .cs2-btn:hover:not(:disabled) {
+            background: linear-gradient(180deg, rgba(56, 73, 100, 0.95), rgba(35, 47, 68, 0.98));
+            border-color: #f59e0b;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.25);
+        }
+
+        .cs2-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .cs2-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .cs2-gold {
+            color: #fbbf24;
+            text-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+        }
+
+        .cs2-blue {
+            color: #38bdf8;
+            text-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+        }
+
+        .cs2-green {
+            color: #4ade80;
+            text-shadow: 0 0 10px rgba(74, 222, 128, 0.3);
+        }
+
+        /* Динамический прицел CS2 */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .ch-line {
+            position: absolute;
+            background-color: #39ff14;
+            box-shadow: 0 0 3px rgba(0, 0, 0, 0.95);
+        }
+
+        /* Видоискатель Фотокамеры */
+        #camera-viewfinder {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 19;
+            display: none;
+        }
+
+        /* Вспышка затвора камеры */
+        #camera-flash {
+            position: fixed;
+            inset: 0;
+            background: #ffffff;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 46;
+            transition: opacity 0.28s ease-out;
+        }
+
+        /* Хитмаркер попадания */
+        #hitmarker {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 26px;
+            height: 26px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 21;
+            opacity: 0;
+            transition: opacity 0.08s ease-out;
+        }
+
+        /* Снайперский прицел AWP (CS2 стиль) */
+        #awp-scope {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 18;
+            display: none;
+            background: radial-gradient(circle at center, transparent 33%, rgba(5, 8, 12, 0.96) 35%, #000000 38%);
+        }
+
+        #awp-scope::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: rgba(15, 23, 42, 0.9);
+            box-shadow: 0 0 2px rgba(255, 255, 255, 0.2);
+        }
+
+        #awp-scope::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background: rgba(15, 23, 42, 0.9);
+            box-shadow: 0 0 2px rgba(255, 255, 255, 0.2);
+        }
+
+        .awp-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            background: #ef4444;
+            box-shadow: 0 0 8px #ef4444;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Виньетка урона, газявы и дыма */
+        #damage-vignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 15;
+            box-shadow: inset 0 0 110px rgba(239, 68, 68, 0);
+            transition: box-shadow 0.2s ease-out;
+        }
+
+        #smoke-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 14;
+            background: rgba(203, 213, 225, 0);
+            transition: background 0.2s;
+        }
+
+        /* Баннер раунда CS2 */
+        @keyframes bannerSlide {
+            0% { transform: translate(-50%, -65%) scale(0.9); opacity: 0; }
+            12% { transform: translate(-50%, -50%) scale(1.02); opacity: 1; }
+            88% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -40%) scale(0.95); opacity: 0; }
+        }
+
+        .round-banner-anim {
+            animation: bannerSlide 3.6s forwards;
+        }
+
+        @keyframes pulseBomb {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.15); opacity: 0.65; }
+        }
+
+        .bomb-pulse {
+            animation: pulseBomb 0.7s infinite;
+        }
+
+        @keyframes phonkShake {
+            0%, 100% { transform: translate(-50%, 0) scale(1); }
+            50% { transform: translate(-50%, -3px) scale(1.04); }
+        }
+
+        .drift-pulse {
+            animation: phonkShake 0.24s infinite;
+        }
+
+        /* Переключатели и стили Админ-панели CS2 */
+        .admin-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 8px 12px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: left;
+        }
+
+        .admin-toggle:hover {
+            border-color: rgba(251, 191, 36, 0.55);
+            background: rgba(30, 41, 59, 0.85);
+        }
+
+        .admin-toggle.active {
+            border-color: #fbbf24;
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.22), rgba(15, 23, 42, 0.85));
+            box-shadow: 0 0 14px rgba(245, 158, 11, 0.2);
+        }
+
+        .admin-pill {
+            font-family: 'Rajdhani', sans-serif;
+            font-weight: 700;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(100, 116, 139, 0.35);
+            color: #94a3b8;
+            letter-spacing: 0.5px;
+        }
+
+        .admin-toggle.active .admin-pill {
+            background: #f59e0b;
+            color: #090d16;
+            box-shadow: 0 0 8px rgba(245, 158, 11, 0.65);
+        }
+
+        /* Ядерная вспышка экрана */
+        #nuke-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 45;
+            background: #ffffff;
+            opacity: 0;
+            transition: opacity 0.6s ease-out;
+        }
+
+        /* Карточки Апгрейдера и Фото-студии */
+        .skin-card {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 10px 12px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: left;
+        }
+
+        .skin-card:hover {
+            border-color: rgba(251, 191, 36, 0.55);
+            background: rgba(30, 41, 59, 0.9);
+            transform: translateY(-1px);
+        }
+
+        .skin-card.selected {
+            border-color: #fbbf24;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(15, 23, 42, 0.92));
+            box-shadow: 0 0 16px rgba(245, 158, 11, 0.25);
+        }
+
+        .photo-card {
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.14);
+            background: rgba(15, 23, 42, 0.85);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .photo-card:hover {
+            border-color: rgba(56, 189, 248, 0.65);
+            transform: translateY(-2px);
+        }
+
+        .photo-card.selected {
+            border-color: #38bdf8;
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+        }
+
+        .rarity-milspec { border-left: 4px solid #3b82f6; }
+        .rarity-restricted { border-left: 4px solid #a855f7; }
+        .rarity-classified { border-left: 4px solid #ec4899; }
+        .rarity-covert { border-left: 4px solid #ef4444; }
+        .rarity-exceedingly { border-left: 4px solid #f59e0b; }
+
+        @keyframes upgraderSpin {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+
+        .upgrader-pulse {
+            animation: upgraderSpin 0.22s ease-in-out infinite;
+        }
+
+        /* Тепловизионный FLIR HUD для режима стрелка AC-130 */
+        #ac130-gunner-hud {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 26;
+            display: none;
+        }
+
+        .flir-white-hot {
+            background: radial-gradient(circle at center, transparent 46%, rgba(15, 23, 42, 0.72) 100%);
+            box-shadow: inset 0 0 85px rgba(0, 0, 0, 0.85);
+        }
+
+        .flir-black-hot {
+            background: radial-gradient(circle at center, rgba(226, 232, 240, 0.14) 35%, rgba(15, 23, 42, 0.78) 100%);
+            box-shadow: inset 0 0 90px rgba(15, 23, 42, 0.9);
+        }
+
+        .flir-night-green {
+            background: radial-gradient(circle at center, rgba(16, 185, 129, 0.16) 40%, rgba(2, 44, 34, 0.85) 100%);
+            box-shadow: inset 0 0 95px rgba(2, 44, 34, 0.92);
+        }
+
+        @keyframes ac130Scanline {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100vh); }
+        }
+
+        .ac130-scanline {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: rgba(56, 189, 248, 0.16);
+            animation: ac130Scanline 4.5s linear infinite;
+        }

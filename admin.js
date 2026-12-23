@@ -1,0 +1,1182 @@
+'use strict';
+const field = id => document.getElementById(id);
+const notice = text => { field('notice').textContent = text; };
+const endpoint = 'https://api.github.com/repos/jo13337/igri-onlain';
+let token, head, games;
+
+async function api(path, data, method = 'POST') {
+  const response = await fetch(endpoint + path, {
+    method: data ? method : 'GET',
+    headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
+    body: data ? JSON.stringify(data) : undefined,
+    cache: 'no-store', redirect: 'error'
+  });
+  if (!response.ok) {
+    if ([409,422].includes(response.status)) throw Error('Конфликт изменений или ошибка данных. Правки остались в форме. Скопируйте их перед обновлением страницы.');
+    throw Error('GitHub вернул ошибку ' + response.status + '. Проверьте токен и права на репозиторий.');
+  }
+  return response.json();
+}
+function options(id, list, label, extra) {
+  const select = field(id);
+  select.replaceChildren(...list.map((item,i) => new Option(item[label],i)),new Option(extra,'new'));
+}
+function current() { return games[field('game').value]; }
+let selectedGame, selectedVersion;
+function defaultIndex(game) {
+  return game ? String(Math.max(0,game.versions.findIndex(v=>v.file===game.defaultFile))) : 'new';
+}
+function refreshPrimary(choice=field('primary').value) {
+  const game = current();
+  const picker = field('primary');
+  const list = (game?.versions || []).map((v,i)=>new Option(v.name,i));
+  if (selectedVersion==='new') list.push(new Option('Новая версия','new'));
+  const edited = list.find(option=>option.value===selectedVersion);
+  if (edited) edited.text = field('name').value.trim() || 'Новая версия';
+  picker.replaceChildren(...list);
+  picker.value = list.some(o=>o.value===choice) ? choice : defaultIndex(game);
+  picker.disabled = list.length===1;
+}
+field('name').addEventListener('input',()=>refreshPrimary());
+function applyDefault(game,edited) {
+  const choice = field('primary').value;
+  const primary = choice==='new' ? edited : game.versions[choice];
+  game.defaultFile = primary.file;
+  return choice!==defaultIndex(current()) ? primary : edited;
+}
+function loadVersion() {
+  const game = current();
+  selectedVersion = field('version').value;
+  const version = game?.versions[selectedVersion];
+  field('delete-game').hidden = !game;
+  field('delete-version').hidden = !version || game.versions.length<2;
+  field('only-version').hidden = !version || game.versions.length!==1;
+  field('name').defaultValue = field('name').value = version?.name || '';
+  field('caption').defaultValue = field('caption').value = version?.caption || '';
+  field('version-path').textContent = version?.file || 'Новая версия получит отдельную папку в games/.';
+  clearFiles();
+  refreshPrimary();
+}
+function loadGame() {
+  selectedGame = field('game').value;
+  gameNotice(current());
+  const game = current();
+  for (const key of ['title','description','genre']) {
+    field(key).defaultValue = field(key).value = game?.[key] || '';
+  }
+  field('cover').value = '';
+  showCover();
+  field('isNew').defaultChecked = field('isNew').checked = game?.isNew ?? true;
+  options('version',game?.versions || [],'name','＋ Добавить версию');
+  field('version').value = defaultIndex(game);
+  loadVersion();
+  refreshPrimary(defaultIndex(game));
+}
+function hasEdits(ids) {
+  return ids.some(id => {
+    const input = field(id);
+    if (id==='primary') return input.value!==defaultIndex(games[selectedGame]);
+    if (input.type === 'file') return input.files.length > 0;
+    if (input.type === 'checkbox') return input.checked !== input.defaultChecked;
+    return input.value !== input.defaultValue;
+  });
+}
+function changeSelection(event) {
+  const select = event.target;
+  const switchingGame = select.id === 'game';
+  const inputs = ['name','caption','html','folder'];
+  if (switchingGame || field('primary').value==='new') inputs.push('primary');
+  if (switchingGame) inputs.push('title','description','genre','cover','isNew','gameMessage','notifyGame','removeAlert');
+  if (hasEdits(inputs) && !confirm('Отменить несохранённые изменения и переключиться?')) {
+    select.value = switchingGame ? selectedGame : selectedVersion;
+    return;
+  }
+  if (switchingGame) { loadGame(); gamePage('card'); }
+  else loadVersion();
+}
+field('game').onchange = changeSelection;
+field('version').onchange = changeSelection;
+field('logout').onclick = () => location.reload();
+
+let accessTimer, checkId = 0;
+async function verifyAccess(value) {
+  if (!value.startsWith('github_pat_')) throw Error('Укажите fine-grained токен GitHub.');
+  const response = await fetch(endpoint, {
+    headers:{Authorization:'Bearer '+value}, cache:'no-store', redirect:'error'
+  });
+  if (!response.ok) throw Error('GitHub отклонил запрос ('+response.status+'). Проверьте токен.');
+  if (!(await response.json()).permissions?.admin) throw Error('Требуются права администратора репозитория.');
+}
+field('token').oninput = () => {
+  clearTimeout(accessTimer);
+  const id = ++checkId;
+  const value = field('token').value.trim();
+  field('access').textContent = value ? 'Проверяем токен…' : '';
+  if (!value) return;
+  accessTimer = setTimeout(async () => {
+    try {
+      await verifyAccess(value);
+      if (id===checkId) field('access').textContent = 'GitHub подтвердил права администратора.';
+    } catch (error) {
+      if (id===checkId) field('access').textContent = error.message;
+    }
+  },450);
+};
+field('login').onsubmit = async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  clearTimeout(accessTimer);
+  checkId++;
+  field('access').textContent = '';
+  token = field('token').value.trim();
+  field('token').value = '';
+  notice('Проверка доступа…');
+  try {
+    if (field('user').value !== 'jo1337' || !token.startsWith('github_pat_')) throw Error('Проверьте логин и fine-grained токен GitHub.');
+    await verifyAccess(token);
+    head = (await api('/git/ref/heads/main')).object.sha;
+    games = await readJSON('catalog.json');
+    await setupContent();
+    field('tasks').hidden = false;
+    field('controls').hidden = field('preview-tools').hidden = false;
+    options('game',games,'title','＋ Добавить игру');
+    loadGame();
+    field('login').hidden = true;
+    field('showGames').click();
+    notice('');
+  } catch (error) {
+    token = '';
+    notice(error.message);
+  } finally { button.disabled = false; }
+};
+const uploadedBlobs = new WeakMap();
+async function upload(file, path, resource=false) {
+  if (!resource && (!file.size || file.size > 20*1024*1024)) throw Error('Выберите непустой файл до 20 МБ.');
+  const entry = {path,mode:'100644',type:'blob'};
+  if (uploadedBlobs.has(file)) return {...entry,sha:uploadedBlobs.get(file)};
+  const content = await new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(Error('Ошибка чтения файла.'));
+    reader.readAsDataURL(file);
+  });
+  const blob = await api('/git/blobs',{content,encoding:'base64'});
+  uploadedBlobs.set(file,blob.sha);
+  return {...entry,sha:blob.sha};
+}
+
+function clearFiles() {
+  field('html').value = '';
+  field('folder').value = '';
+  field('entry').replaceChildren();
+  field('entry-label').hidden = true;
+  field('file-info').textContent = selectedVersion === 'new'
+    ? 'Выберите HTML или папку.' : 'Оставьте оба поля пустыми, чтобы сохранить текущие файлы.';
+}
+function gameFiles() {
+  const single = field('html').files[0];
+  if (single) {
+    if (single.size > 100*1024*1024) throw Error('Файл больше 100 МБ: '+single.name);
+    if (!/\.html?$/i.test(single.name) || !single.size) throw Error('Нужен непустой HTML-файл.');
+    return [{file:single,path:single.name}];
+  }
+  const files = [];
+  for (const file of field('folder').files) {
+    const parts = file.webkitRelativePath.split('/').slice(1);
+    if (!parts.length || parts.some(part=>!part || part==='.' || part==='..' || part.includes('\\'))) {
+      throw Error('Некорректный путь файла: '+file.name);
+    }
+    if (parts.some(part=>/^(\.git|\.github|\.env(?:\..*)?|\.DS_Store|Thumbs\.db)$/i.test(part))) continue;
+    if (file.size > 100*1024*1024) throw Error('Файл больше 100 МБ: '+file.name);
+    files.push({file,path:parts.join('/')});
+  }
+  if (field('folder').files.length && !files.some(isPage)) throw Error('В папке нет непустого HTML-файла.');
+  return files;
+}
+function isPage(item) {
+  return item.file.size > 0 && /\.html?$/i.test(item.path);
+}
+function chooseFiles(event) {
+  const folder = event.target.id === 'folder';
+  if (event.target.files.length) field(folder ? 'html' : 'folder').value = '';
+  const entry = field('entry');
+  entry.replaceChildren();
+  field('entry-label').hidden = true;
+  try {
+    const files = gameFiles();
+    if (!files.length) return clearFiles();
+    if (!current()) {
+      const source = folder ? files[0].file.webkitRelativePath.split('/')[0] : files[0].file.name.replace(/\.html?$/i,'');
+      if (!field('title').value.trim()) field('title').value = source.replaceAll('_',' ').slice(0,80);
+      if (!field('name').value.trim()) field('name').value = 'v1';
+      refreshPrimary();
+    }
+    const pages = files.filter(isPage);
+    const preferred = pages.find(item=>/^index\.html?$/i.test(item.path)) ||
+      pages.find(item=>/\/index\.html?$/i.test(item.path)) || pages[0];
+    for (const item of pages) entry.add(new Option(item.path,item.path));
+    entry.value = preferred.path;
+    field('entry-label').hidden = !field('folder').files.length;
+    const size = files.reduce((sum,item)=>sum+item.file.size,0);
+    field('file-info').textContent = 'К публикации: '+files.length+' файл(ов), '+(size/1048576).toFixed(2)+' МБ.';
+  } catch (error) { field('file-info').textContent = error.message; }
+}
+field('reset-files').onclick = clearFiles;
+field('html').onchange = chooseFiles;
+field('folder').onchange = chooseFiles;
+
+function folderName(text) {
+  return text.normalize('NFC').replace(/[^\p{L}\p{N}._-]+/gu,'_').replace(/^[._-]+|[._-]+$/g,'').slice(0,80);
+}
+async function uploadGame(tree,version,game,all) {
+  const files = gameFiles();
+  if (!files.length) {
+    if (!version.file) { gamePage('files'); throw Error('Для новой версии выберите HTML или папку с игрой.'); }
+    return;
+  }
+  if (!game.folder) {
+    const slug = folderName(game.title) || 'game';
+    game.folder = slug;
+    for (let n=2;all.some(other=>other!==game && other.folder?.toLowerCase()===game.folder.toLowerCase());n++) game.folder = slug+'_'+n;
+  }
+  const directory = version.file ? decodeURIComponent(version.file.split('/')[2]) : folderName(version.name);
+  if (!directory) throw Error('Добавьте в имя версии буквы или цифры.');
+  const base = 'games/'+game.folder+'/'+directory;
+  const address = base.split('/').map(encodeURIComponent).join('/')+'/';
+  if (game.versions.some(other=>other!==version && other.file.toLowerCase().startsWith(address.toLowerCase()))) {
+    throw Error('Такая папка уже занята. Измените название версии.');
+  }
+  if (field('html').files.length) {
+    version.file = address+'index.html';
+    tree.push(await upload(files[0].file,base+'/index.html',true));
+    return;
+  }
+  const entry = field('entry').value;
+  if (!files.some(item=>item.path===entry && isPage(item))) throw Error('Выберите стартовую страницу.');
+  const cover = files.find(item=>/^cover\.(png|jpe?g|webp)$/i.test(item.path));
+  if (!game.cover && cover) game.cover = address+encodeURIComponent(cover.path);
+  version.file = address+entry.split('/').map(encodeURIComponent).join('/');
+  for (const [index,item] of files.entries()) {
+    notice('Загрузка '+(index+1)+' из '+files.length+' — '+item.path);
+    tree.push(await upload(item.file,base+'/'+item.path,true));
+  }
+}
+function applyGameAlert(game,version,isNewGame) {
+  if (field('notifyGame').checked) {
+    const prefix = isNewGame ? 'Новая игра!' : 'Обновление игры!';
+    game.alert = newAlert(field('gameMessage').value.trim() || prefix+' '+game.title+' — '+version.name);
+    game.alert.versionFile = version.file;
+  } else if (field('removeAlert').checked) delete game.alert;
+}
+async function publish() {
+  const next = structuredClone(games);
+  const game = next[field('game').value] || {id:crypto.randomUUID(),versions:[],isNew:true};
+  const isNewGame = !next.includes(game);
+  if (game.alert && (field('notifyGame').checked || field('removeAlert').checked)) {
+    const row = [...field('alerts').children].find(r=>r.dataset.game===game.id);
+    if (!row || row.querySelector('textarea').value.trim()!==game.alert.text) {
+      throw Error('Сначала опубликуйте изменения во «Входящих» или отключите отправку и удаление сообщения об игре.');
+    }
+  }
+  if (isNewGame) next.push(game);
+  game.isNew = field('isNew').checked;
+  for (const key of ['title','genre','description']) {
+    game[key] = field(key).value.trim();
+    if (!game[key]) { gamePage('card'); throw Error('Заполните название, жанр и описание.'); }
+  }
+  const version = game.versions[field('version').value] || {};
+  const name = field('name').value.trim();
+  if (!name || game.versions.some(v => v !== version && v.name === name)) { gamePage('files'); throw Error('Укажите уникальное название версии.'); }
+  version.name = name;
+  version.caption = field('caption').value.trim();
+  if (!game.versions.includes(version)) game.versions.push(version);
+  const cover = field('cover').files[0];
+  const tree = [];
+  await uploadGame(tree,version,game,next);
+  if (cover) {
+    const ext = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[cover.type];
+    if (!ext) throw Error('Нужна картинка PNG, JPEG или WebP.');
+    game.cover = 'covers/' + crypto.randomUUID() + '.' + ext;
+    tree.push(await upload(cover,game.cover));
+  }
+  const announced = applyDefault(game,version);
+  applyGameAlert(game,announced,isNewGame);
+  tree.push({path:'catalog.json',mode:'100644',type:'blob',content:JSON.stringify(next,null,2)+'\n'});
+  await commitChanges(tree,'Обновить игру и версии');
+  if (cover) uploadedImages.set(game.cover,cover);
+  games = next;
+  if (field('notifyGame').checked || field('removeAlert').checked) {
+    const box = field('alerts');
+    const row = [...box.children].find(r=>r.dataset.game===game.id);
+    row?.remove();
+    if (game.alert) box.prepend(alertRow(game.alert,game));
+    refreshList('alerts',0);
+    if (!field('area').querySelector('option[value=alerts]').text.startsWith('✎')) markSections('alerts');
+  }
+  dailyOptions(field('daily').value);
+  options('game',games,'title','＋ Добавить игру');
+  field('game').value = games.indexOf(game);
+  loadGame();
+  field('version').value = game.versions.indexOf(version);
+  loadVersion();
+}
+field('editor').onsubmit = event => submitChanges(event,publish);
+async function submitChanges(event,saveChanges) {
+  event.preventDefault();
+  const form = document.querySelector('main');
+  if (form.inert) return;
+  form.inert = true;
+  window.scrollTo(0,0);
+  field('workflow').hidden = true;
+  notice('Сохранение на GitHub…');
+  try {
+    await saveChanges();
+    schedulePreview();
+    notice(saveChanges===publish ? 'Сохранено. GitHub Actions подготовит голосование автоматически после публикации.' : 'Сохранено. GitHub Pages обновит сайт через несколько минут.');
+    field('workflow').href = 'https://github.com/jo13337/igri-onlain/actions/workflows/ballots.yml';
+    field('workflow').hidden = false;
+  } catch (error) { notice(error.message); }
+  finally { form.inert = false; window.scrollTo(0,0); }
+};
+
+async function commitChanges(tree,message) {
+  // Не перезаписываем изменения, опубликованные из другой вкладки.
+  const latest = (await api('/git/ref/heads/main')).object.sha;
+  if (latest!==head) {
+    throw Error('С момента входа сайт обновился. Правки остались в форме. Сверьте их с новой версией в другой вкладке перед повторной публикацией.');
+  }
+  const base = await api('/git/commits/' + head);
+  const snapshot = await api('/git/trees',{base_tree:base.tree.sha,tree});
+  const commit = await api('/git/commits',{message,tree:snapshot.sha,parents:[head]});
+  await api('/git/refs/heads/main',{sha:commit.sha,force:false},'PATCH');
+  head = commit.sha;
+}
+async function readText(path) {
+  let file = await api('/contents/' + path + '?ref=' + head);
+  if (file.encoding==='none') file = await api('/git/blobs/'+file.sha);
+  const bytes = Uint8Array.from(atob(file.content), ch => ch.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+async function readJSON(path) {
+  return JSON.parse(await readText(path));
+}
+async function updateMetadata(tree,site) {
+  const escape = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;')
+    .replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const title = escape(site.title), description = escape(site.description);
+  const source = await readText('index.html');
+  const html = source
+    .replace(/<title>.*?<\/title>/, () => '<title>'+title+'</title>')
+    .replace(/(<meta property="og:title" content=")[^"]*"/, (_,prefix) => prefix+title+'"')
+    .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g,
+      (_,prefix) => prefix+description+'"');
+  if (html!==source) tree.push({path:'index.html',mode:'100644',type:'blob',content:html});
+}
+const labels = {
+  categories:'Категории', support:'Техподдержка', joke:'Анекдот дня',
+  counter:'Счётчик', top10:'Топ игр', favorites:'Избранное',
+  horoscope:'Гороскоп', weather:'Погода', poll:'Опрос'
+};
+const locations = {
+  leaderboard1:'Шапка', leaderboard2:'Подвал', skyscraper:'Слева · длинный',
+  button1:'Слева · кнопка 1',button2:'Слева · кнопка 2',button3:'Слева · кнопка 3',
+  banner1:'Над игрой дня', banner2:'Под играми', rectangle2:'Под новостями',
+  rectangle1:'Справа · сверху', rectangle3:'Под топом игр', rectangle4:'Под опросом',
+  'banner-small1':'Справа · малый 1','banner-small2':'Справа · малый 2',popup:'Всплывающее окно'
+};
+function control(parent, caption, value, tag='input') {
+  const label = document.createElement('label');
+  label.textContent = caption;
+  const input = document.createElement(tag);
+  input.value = value;
+  label.append(input);
+  parent.append(label);
+  return input;
+}
+function article(item) {
+  const row = document.createElement('fieldset');
+  row.dataset.id = item.id || crypto.randomUUID();
+  const title = control(row,'Заголовок',item.title || '');
+  title.maxLength = 140;
+  title.className = 'story-title';
+  previewText(title);
+  const date = control(row,'Дата',item.date);
+  date.className = 'story-date';
+  date.required = true;
+  date.placeholder = 'ДД.ММ.ГГГГ';
+  date.oninput = () => {
+    const parts = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(date.value.trim());
+    const d = parts && new Date(+parts[3],+parts[2]-1,+parts[1]);
+    const valid = d && d.getFullYear()===+parts[3] && d.getMonth()===parts[2]-1 && d.getDate()===+parts[1];
+    date.setCustomValidity(valid ? '' : 'Укажите существующую дату в формате ДД.ММ.ГГГГ.');
+  };
+  date.oninput();
+  const text = control(row,'Новость',item.text,'textarea');
+  text.rows = 5;
+  text.required = true;
+  previewText(text);
+  imagePicker(row,item.image || '','Без картинки');
+  const alt = control(row,'Описание картинки',item.alt || '');
+  alt.className = 'story-alt';
+  rowActions(row);
+  return row;
+}
+async function readArticles(tree,pendingImages) {
+  const articles = [];
+  for (const row of field('news').children) {
+    const item = {
+      id:row.dataset.id, title:row.querySelector('.story-title').value.trim(),
+      date:row.querySelector('.story-date').value.trim(), text:row.querySelector('textarea').value.trim(),
+      alt:row.querySelector('.story-alt').value.trim()
+    };
+    if (!item.date || !item.text) throw Error('Заполните дату и текст новости.');
+    item.image = await imagePath(row,'news',tree,pendingImages);
+    articles.push(item);
+  }
+  return articles;
+}
+field('addNews').onclick = () => field('news').prepend(article({date:new Date().toLocaleDateString('ru-RU'),text:''}));
+const tabs = {showGames:'editor',showContent:'content',showAds:'ad-editor'};
+for (const [button,form] of Object.entries(tabs)) {
+  field(button).onclick = () => {
+    for (const [id,target] of Object.entries(tabs)) {
+      field(target).hidden = target!==form;
+      field(id).setAttribute('aria-pressed',String(id===button));
+    }
+    schedulePreview();
+  };
+}
+let content;
+let images;
+const uploadedImages = new Map();
+field('showInbox').onclick = () => {
+  field('showContent').click();
+  field('area').value = 'alerts';
+  showArea();
+  schedulePreview();
+};
+const slotPicker = field('slot');
+for (const [id,title] of Object.entries(locations)) slotPicker.add(new Option(title,id));
+function selectSlot(slot) {
+  slotPicker.value = slot;
+  for (const row of field('ads').children) row.hidden = row.id!=='ad-'+slot;
+}
+slotPicker.onchange = () => selectSlot(slotPicker.value);
+field('show-slot').onclick = () => {
+  if (screenBox.hidden) field('preview-toggle').click();
+  previewSlot = slotPicker.value;
+  schedulePreview();
+};
+function releaseMedia(node) {
+  for (const media of node.querySelectorAll('img,video')) {
+    if (media.src.startsWith('blob:')) URL.revokeObjectURL(media.src);
+  }
+}
+function renderAds() {
+  releaseMedia(field('ads'));
+  field('ads').replaceChildren();
+  for (const slot of Object.keys(locations)) {
+    const ad = content.ads[slot];
+    const row = document.createElement('section');
+    row.id = 'ad-'+slot;
+    field('ads').append(row);
+    const enabled = control(row,' Показывать','');
+    enabled.type = 'checkbox';
+    enabled.checked = ad.enabled;
+    const rotate = control(row,' Чередовать при обновлении','');
+    rotate.type = 'checkbox';
+    rotate.className = 'rotate';
+    rotate.checked = !!ad.rotate;
+    const bar = document.createElement('div');
+    bar.className = 'ad-line';
+    const list = document.createElement('div');
+    row.append(bar,list);
+    const boxes = list.children;
+    let active = ad.fixed || 0;
+    let fixed = active;
+    function button(parent,text,action) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.onclick = action;
+      parent.append(b);
+      return b;
+    }
+    function draw() {
+      rotate.parentNode.hidden = boxes.length<2;
+      bar.replaceChildren();
+      [...boxes].forEach((box,i)=>{
+        box.hidden = i!==active;
+        const pinned = !rotate.checked && fixed===i;
+        const tab = button(bar,(pinned?'★ ':'')+'№ '+(i+1),()=>{ active=i; draw(); });
+        tab.setAttribute('aria-pressed',String(i===active));
+        box.querySelector('.pin').hidden = pinned || boxes.length<2;
+        box.querySelector('.remove').hidden = boxes.length<2;
+      });
+      button(bar,'+ Добавить',()=>{
+        append({});
+        active = boxes.length-1;
+        rotate.checked = true;
+        draw();
+      });
+      row.fixed = fixed;
+      row.active = active;
+    }
+    rotate.onchange = () => { if (!rotate.checked) fixed=active; draw(); };
+    function append(item) {
+      const box = document.createElement('div');
+      box.className = 'creative';
+      list.append(box);
+      const type = control(box,'Тип рекламы','','select');
+      type.add(new Option('Картинка или видео','media'));
+      type.add(new Option('HTML-виджет','html'));
+      type.value = item.html ? 'html' : 'media';
+      const code = control(box,'Код виджета',item.html || '','textarea');
+      code.rows = 5;
+      const media = document.createElement('div');
+      box.append(media);
+      imagePicker(media,item.img || '','Шуточная заглушка',true);
+      const url = control(media,'Ссылка по клику',item.url || '');
+      url.placeholder = 'https://… или оставьте пустым';
+      url.type = 'url';
+      url.pattern = 'https?://.+';
+      url.title = 'Ссылка должна начинаться с https:// или http://';
+      type.onchange = () => {
+        code.parentNode.hidden = code.disabled = type.value!=='html';
+        media.hidden = url.disabled = !code.disabled;
+        code.required = !code.disabled;
+        code.oninput = () => code.setCustomValidity(code.value.trim() ? '' : 'Введите HTML виджета.');
+        code.oninput();
+      };
+      type.onchange();
+      button(box,'★ Закрепить',()=>{
+        fixed = active;
+        rotate.checked = false;
+        draw();
+      }).className = 'pin';
+      button(box,'Удалить вариант',()=>{
+        if (!confirm('Удалить этот вариант из блока?')) return;
+        releaseMedia(box);
+        box.remove();
+        if (fixed>active) fixed--;
+        fixed = Math.min(fixed,boxes.length-1);
+        active = Math.min(active,boxes.length-1);
+        if (boxes.length===1) rotate.checked=false;
+        draw();
+      }).className = 'remove';
+      box.reveal = () => {
+        field('showAds').click();
+        selectSlot(slot);
+        active = [...boxes].indexOf(box);
+        draw();
+      };
+    }
+    (ad.variants || [ad]).forEach(append);
+    draw();
+  }
+  selectSlot(slotPicker.value);
+}
+field('ad-editor').addEventListener('invalid',event=>{
+  const box = event.target.closest('.creative');
+  if (event.target!==field('ad-editor').querySelector(':invalid')) return;
+  box?.reveal();
+},true);
+function dailyOptions(value) {
+  field('daily').replaceChildren(new Option('🎲 Случайная каждый день',''),...games.map(g=>new Option(g.title,g.id)));
+  field('daily').value = games.some(g=>g.id===value) ? value : '';
+}
+async function setupContent() {
+  content = await readJSON('content.json');
+  dailyOptions(content.daily);
+  const listing = await api('/git/trees/'+head+'?recursive=1');
+  images = listing.tree.filter(item => item.type==='blob' && /\.(png|jpe?g|webp|gif|mp4)$/i.test(item.path))
+    .map(item => item.path.split('/').map(encodeURIComponent).join('/'));
+  for(const key of ['weather','ticker','support']) field(key).value = content[key];
+  for(const key of ['jokes','horoscopes']) field(key).value = content[key].join('\n');
+  field('question').value = content.poll.title;
+  field('pollButton').value = content.poll.button;
+  field('thanks').value = content.poll.thanks;
+  field('answers').value = content.poll.options.join('\n');
+  fillDesign(content.design || {});
+  field('links').replaceChildren(...(content.design?.menu || MENU).map(linkRow));
+  renderInbox();
+  for (const id of ['ticker','weather','support']) previewText(field(id));
+  field('news').replaceChildren(...content.news.map(article));
+  field('headings').replaceChildren();
+  for(const [id,label] of Object.entries(labels)) control(field('headings'),label,content.headings[id]).id='heading-'+id;
+  renderAds();
+  setupSections();
+}
+function lines(id) {
+  return field(id).value.split('\n').map(line => line.trim()).filter(Boolean);
+}
+async function readAds(next,tree,pendingImages,preview) {
+  for(const slot of Object.keys(locations)) {
+    const row = field('ad-' + slot);
+    const variants = [];
+    const fixed = preview ? row.active : row.fixed;
+    for (const box of row.querySelectorAll('.creative')) {
+      const code = box.querySelector('textarea');
+      if (!code.disabled) {
+        if (!code.value.trim() && !preview) throw Error('Нет HTML для блока «'+locations[slot]+'».');
+        variants.push({html:code.value});
+      } else {
+        const img = await imagePath(box,'ads',tree,pendingImages);
+        variants.push({img,url:box.querySelector('[type=url]').value,video:/\.mp4$/i.test(img) || pendingImages.get(img)?.type==='video/mp4'});
+      }
+    }
+    next.ads[slot] = {enabled:row.querySelector('[type=checkbox]').checked,rotate:row.querySelector('.rotate').checked,fixed,variants};
+  }
+}
+async function saveAds() {
+  const next = structuredClone(content);
+  const tree = [], pending = new Map();
+  await readAds(next,tree,pending,false);
+  tree.push({path:'content.json',mode:'100644',type:'blob',content:JSON.stringify(next,null,2)+'\n'});
+  await commitChanges(tree,'Обновить рекламу');
+  content = next;
+  for (const [path,file] of pending) {
+    images.push(path);
+    uploadedImages.set(path,file);
+  }
+  renderAds();
+}
+field('ad-editor').onsubmit = event => submitChanges(event,saveAds);
+async function saveContent(preview=false) {
+  const next = structuredClone(content);
+  const area = field('area').value;
+  let inboxGames;
+  const tree = [], pendingImages = new Map();
+  if (preview) pendingImages.preview = true;
+  switch (area) {
+    case 'sidebar':
+      for (const key of ['weather','support']) next[key] = field(key).value.trim();
+      for (const key of ['jokes','horoscopes']) {
+        next[key] = lines(key);
+        if (!next[key].length) throw Error('Заполните анекдоты и гороскопы.');
+      }
+      break;
+    case 'ticker': next.ticker = field('ticker').value.trim(); break;
+    case 'daily': next.daily = field('daily').value; break;
+    case 'poll':
+      next.poll = {...content.poll,title:field('question').value.trim(),button:field('pollButton').value,thanks:field('thanks').value,options:lines('answers')};
+      if (!next.poll.title || next.poll.options.length<2) throw Error('Нужны вопрос и минимум два ответа.');
+      if (next.poll.title!==content.poll.title || JSON.stringify(next.poll.options)!==JSON.stringify(content.poll.options)) next.poll.id = crypto.randomUUID();
+      break;
+    case 'alerts':
+      inboxGames = structuredClone(games);
+      for (const game of inboxGames) delete game.alert;
+      next.alerts = [];
+      for (const row of field('alerts').children) {
+        const text = row.querySelector('textarea').value.trim();
+        const message = row.original.id && row.original.text===text ? row.original : newAlert(text);
+        const game = inboxGames.find(g=>g.id===row.dataset.game);
+        if (game) game.alert = {...message,versionFile:row.original.versionFile};
+        else next.alerts.push(message);
+      }
+      if (preview) next.previewGames = inboxGames;
+      else if (JSON.stringify(inboxGames)!==JSON.stringify(games)) {
+        tree.push({path:'catalog.json',mode:'100644',type:'blob',content:JSON.stringify(inboxGames,null,2)+'\n'});
+      }
+      break;
+    case 'headings':
+      for (const id of Object.keys(labels)) next.headings[id] = field('heading-'+id).value.trim();
+      break;
+    case 'news': next.news = await readArticles(tree,pendingImages); break;
+    default:
+      next.design ||= {};
+      next.design[area] = collectSection(area);
+      if (area==='SITE' && !preview) await updateMetadata(tree,next.design.SITE);
+  }
+  if (preview) return next;
+  tree.push({path:'content.json',mode:'100644',type:'blob',content:JSON.stringify(next,null,2)+'\n'});
+  await commitChanges(tree,'Обновить раздел «'+field('area').selectedOptions[0].dataset.title+'»');
+  content = next;
+  for (const [path,file] of pendingImages) {
+    images.push(path);
+    uploadedImages.set(path,file);
+  }
+  if (area==='news' || area==='alerts') {
+    const index = field(area+'-pick').selectedIndex;
+    releaseMedia(field(area));
+    if (area==='alerts') {
+      games = inboxGames;
+      renderInbox();
+      const alert = current()?.alert;
+      field('removeAlertLabel').hidden = !alert;
+      field('lastAlert').textContent = alert ? 'Предыдущее сообщение: '+alert.text : '';
+    } else field(area).replaceChildren(...content.news.map(article));
+    refreshList(area,index);
+  }
+  markSections(area);
+}
+field('content').onsubmit = event => submitChanges(event,saveContent);
+
+function imagePicker(row,currentPath,emptyLabel,ad=false) {
+  const select = control(row,ad?'Файл из GitHub':'Картинка из GitHub','','select');
+  select.className = 'media-file';
+  select.add(new Option(emptyLabel,''));
+  for (const path of new Set([...images,currentPath])) if (path && (ad || !/\.mp4$/i.test(path))) select.add(new Option(path,path));
+  select.value = currentPath;
+  let preview = document.createElement('img');
+  preview.alt = 'Предпросмотр';
+  row.append(preview);
+  const file = control(row,ad?'Загрузить с компьютера':'Или новый файл','');
+  file.type = 'file';
+  file.accept = 'image/png,image/jpeg,image/webp,image/gif';
+  if (ad) file.accept += ',video/mp4';
+  function refresh() {
+    const video = ad && (file.files[0] ? file.files[0].type==='video/mp4' : /\.mp4$/i.test(select.value));
+    if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+    const node = document.createElement(video?'video':'img');
+    if (video) node.controls = node.muted = true;
+    node.alt = 'Предпросмотр';
+    preview.replaceWith(node);
+    preview = node;
+    preview.hidden = !select.value && !file.files.length;
+    const local = file.files[0] || uploadedImages.get(select.value);
+    if (!preview.hidden) preview.src = local ? URL.createObjectURL(local) : select.value;
+  }
+  select.onchange = () => { file.value = ''; select.querySelector('[data-local]')?.remove(); refresh(); };
+  file.onchange = () => {
+    select.querySelector('[data-local]')?.remove();
+    if (file.files.length) {
+      const option = new Option(file.files[0].name,'',false,true);
+      option.dataset.local = 'true';
+      select.add(option);
+    }
+    refresh();
+  };
+  refresh();
+}
+async function imagePath(row,directory,tree,pendingImages) {
+  const file = row.querySelector('[type=file]').files[0];
+  let img = row.querySelector('select.media-file').value;
+  if (pendingImages.preview && (file || uploadedImages.has(img))) {
+    const local = file || uploadedImages.get(img);
+    const url = previewURL(local);
+    pendingImages.set(url,local);
+    return url;
+  }
+  if(file) {
+    const ext = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif','video/mp4':directory==='ads'?'mp4':null}[file.type];
+    if (!ext) throw Error('Проверьте формат файла.');
+    img = directory+'/'+crypto.randomUUID()+'.'+ext;
+    tree.push(await upload(file,img));
+    pendingImages.set(img,file);
+  }
+  return img;
+}
+const designFields = {
+  SITE: ['texts',{
+    title:'Заголовок вкладки', description:'Описание для поиска и ссылок',
+    windowTitle:'Синяя строка окна', logo1:'Логотип слева',logo2:'Логотип справа',
+    slogan:'Слоган',welcomeTitle:'Заголовок приветствия',welcomeText:'Описание на главной',
+    announcement:'Объявление над меню',gameOfDay:'Игра дня',gamesTitle:'Заголовок каталога',
+    newsTitle:'Заголовок новостей',search:'Подсказка поиска',play:'Кнопка запуска',
+    random:'Случайная игра',popupTitle:'Заголовок всплывающей рекламы',footerText:'Подвал',
+    newGames:'Только новые',reset:'Сбросить фильтры',again:'Повторный запуск',
+    reload:'Перезапуск',full:'Полный экран',newWindow:'Игра в окне',
+    turbo:'Ускоритель ПК',jokeNext:'Ещё анекдот',horoNext:'Другой прогноз',
+    bookmark:'Закладки',share:'Поделиться',start:'Стартовая страница',
+    scrollTop:'Наверх',clearFavs:'Очистить избранное',resetStats:'Сбросить статистику'
+  }],
+  SHOW: ['blocks',{
+    menu:'Меню',ticker:'Бегущая строка',totalGames:'Число игр',loadbar:'Загрузка',topbar:'Верхняя полоска',clock:'Часы',date:'Дата',online:'На странице',
+    snow:'Сезонные эффекты',trail:'След курсора',gotd:'Игра дня',search:'Поиск',sort:'Сортировка',
+    tabs:'Вкладки жанров',news:'Новости',...labels,popup:'Всплывающее окно',ads:'Реклама'
+  }],
+  BUTTONS: ['buttons',{
+    start:'Сделать стартовой',bookmark:'Закладки',share:'Поделиться',randomSearch:'Мне повезёт',
+    onlyNew:'Только новые',view:'Сетка и список',resetFilters:'Сброс фильтров',
+    cardNewWindow:'Открыть в окне',playerFav:'Избранное в плеере',playerReload:'Перезапуск',
+    playerFullscreen:'На весь экран',playerNewWindow:'Новое окно из плеера',
+    jokeNext:'Ещё анекдот',horoNext:'Другой прогноз',clearFavs:'Очистить избранное',
+    resetStats:'Сброс статистики',scrollTop:'Наверх'
+  }],
+  COLORS: ['colors',{
+    sky:'Звёздный фон',marquee:'Бегущая строка',blink:'Мигание',welcome:'Приветствие',
+    blue1:'Градиент сверху',blue2:'Градиент снизу',menu1:'Меню сверху',menu2:'Меню снизу',
+    dark:'Подвал',red:'Подчёркивание',link:'Ссылки'
+  }],
+  SETTINGS: ['settings',{
+    width:'Ширина сайта, пикс.',perPage:'Игр на странице',top10Count:'Размер топа',favMax:'Избранных сбоку',
+    defaultSort:'Сортировка',defaultView:'Вид каталога',snowCount:'Число снежинок',
+    snowDefaultOn:'Автовыбор сезона',trailDefaultOn:'След курсора по умолчанию',
+    trailEveryMs:'Интервал звёздочек, мс',tickerSpeed:'Скорость строки',popupDelaySec:'Реклама через, сек. (0 — выкл.)',
+    fakeAds:'Шуточные заглушки',newsOpen:'Разворачивать новости'
+  }]
+};
+const limits = {
+  width:[1000,1600],perPage:[1,100],top10Count:[1,50],favMax:[1,100],snowCount:[1,100],
+  trailEveryMs:[20,500],tickerSpeed:[1,25],popupDelaySec:[0,600]
+};
+const choices = {
+  defaultView:{list:'Список',grid:'Сетка'},
+  defaultSort:{new:'Новые',old:'Старые',az:'По алфавиту',pop:'По запускам',rate:'По оценке'}
+};
+function previewText(input) {
+  const preview = document.createElement('div');
+  preview.className = 'preview';
+  input.after(preview);
+  const update = () => {
+    preview.hidden = !input.value;
+    formatted(preview,input.value);
+  };
+  input.addEventListener('input',update);
+  update();
+}
+function fillDesign(design) {
+  const defaults = {SITE,SHOW,BUTTONS,SETTINGS,COLORS};
+  for (const [section,[container,items]] of Object.entries(designFields)) {
+    let parent = field(container);
+    parent.replaceChildren();
+    if (section === 'SITE') field('captions').replaceChildren();
+    for (const [key,caption] of Object.entries(items)) {
+      const value = design[section]?.[key] ?? defaults[section][key];
+      const multiline = ['description','welcomeText','footerText','announcement'].includes(key);
+      if (section === 'SITE' && key === 'newGames') parent = field('captions');
+      const input = control(parent,caption,value,choices[key] ? 'select' : multiline ? 'textarea' : 'input');
+      input.id = section+'-'+key;
+      if (typeof value === 'boolean') {
+        input.type = 'checkbox';
+        input.checked = value;
+      } else if (section === 'COLORS') {
+        input.type = 'color';
+        input.value = value;
+      } else if (choices[key]) {
+        for (const [id,name] of Object.entries(choices[key])) input.add(new Option(name,id));
+        input.value = value;
+      } else if (limits[key]) {
+        input.type = 'number';
+        [input.min,input.max] = limits[key];
+        input.required = true;
+      } else {
+        input.maxLength = multiline ? 1200 : 150;
+        input.required = !['announcement','slogan','welcomeText','welcomeTitle','description','footerText','logo1','logo2','search','windowTitle'].includes(key);
+        if (!['title','description','search'].includes(key)) previewText(input);
+      }
+    }
+  }
+}
+function rowActions(row) {
+  function button(text,action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.onclick = action;
+    row.append(button);
+  }
+  button('↑ Выше',()=>{ if (row.previousElementSibling) row.previousElementSibling.before(row); });
+  button('↓ Ниже',()=>{ if (row.nextElementSibling) row.nextElementSibling.after(row); });
+  button('Удалить',()=>{ if (confirm('Удалить эту запись?')) row.remove(); });
+}
+function linkRow(item) {
+  const row = document.createElement('fieldset');
+  control(row,'Название',item.text).required = true;
+  control(row,'Ссылка',item.action === 'random' ? '@random' : item.href).required = true;
+  rowActions(row);
+  return row;
+}
+function renderInbox() {
+  const messages = (content.alerts || []).map(item=>({item}));
+  for (const game of games) if (game.alert) messages.push({game,item:game.alert});
+  messages.sort((a,b)=>Date.parse(b.item.at)-Date.parse(a.item.at));
+  field('alerts').replaceChildren(...messages.map(({item,game})=>alertRow(item,game)));
+}
+function alertRow(item,game) {
+  const row = document.createElement('fieldset');
+  if (game) row.dataset.game = game.id;
+  const legend = document.createElement('legend');
+  legend.textContent = game ? 'Игра • '+game.title : 'Общее объявление';
+  row.append(legend);
+  const input = control(row,'Сообщение',item.text,'textarea');
+  input.rows = 4;
+  input.required = true;
+  input.maxLength = 300;
+  row.original = item;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Удалить сообщение';
+  button.onclick = () => { if (confirm('Удалить сообщение?')) row.remove(); };
+  row.append(button);
+  return row;
+}
+function newAlert(text) {
+  if (!text.trim()) throw Error('Заполните текст уведомления.');
+  return {id:crypto.randomUUID(),at:new Date().toISOString(),text:text.trim()};
+}
+function collectSection(section) {
+  if (section!=='menu') {
+    const values = {...content.design?.[section]};
+    for (const key of Object.keys(designFields[section][1])) {
+      const input = field(section+'-'+key);
+      if (!input.validity.valid || (input.required && !input.value.trim())) {
+        if (section==='SITE') { field('text-pick').value = input.id; showText(); }
+        throw Error('Проверьте поле «'+designFields[section][1][key]+'».');
+      }
+      values[key] = input.type==='checkbox' ? input.checked : input.type==='number' ? input.valueAsNumber : input.value.trim();
+    }
+    return values;
+  }
+  return [...field('links').children].map(row => {
+    const [name,url] = row.querySelectorAll('input');
+    const text = name.value.trim(), href = url.value.trim();
+    if (!text || !safeLink(href)) { refreshList('links',[...row.parentNode.children].indexOf(row)); throw Error('Проверьте адрес пункта меню «'+text+'».'); }
+    if (href === '@random') return {text,href:'#',action:'random'};
+    if (href === '#' || href === '#games') return {text,href,go:'all'};
+    return {text,href};
+  });
+
+}
+field('resetStyle').onclick = () => {
+  const section = field('area').value;
+  if (!confirm('Вернуть стандартные значения только этого раздела?')) return;
+  const defaults = {SITE,SHOW,BUTTONS,SETTINGS,COLORS}[section];
+  for (const key of Object.keys(designFields[section][1])) {
+    const input = field(section+'-'+key);
+    if (input.type==='checkbox') input.checked = defaults[key];
+    else input.value = defaults[key];
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+};
+field('addLink').onclick = () => field('links').append(linkRow({text:'',href:''}));
+field('addAlert').onclick = () => field('alerts').prepend(alertRow({text:''}));
+field('removeAlert').onchange = () => { if (field('removeAlert').checked) field('notifyGame').checked = false; };
+field('notifyGame').onchange = () => { if (field('notifyGame').checked) field('removeAlert').checked = false; };
+function gameNotice(game) {
+  field('notifyGame').checked = true;
+  field('removeAlert').checked = false;
+  field('removeAlertLabel').hidden = !game?.alert;
+  field('lastAlert').textContent = game?.alert ? 'Предыдущее сообщение: '+game.alert.text : '';
+  field('gameMessage').defaultValue = field('gameMessage').value = '';
+  field('notifyGame').defaultChecked = true;
+  field('removeAlert').defaultChecked = false;
+}
+
+const screenBox = field('screen');
+const previewFiles = new Map();
+let previewSlot, draft, previewTimer, generation = 0, scrollPosition = 0;
+function previewURL(file) {
+  if (!previewFiles.has(file)) previewFiles.set(file,URL.createObjectURL(file));
+  return previewFiles.get(file);
+}
+function previewCatalog() {
+  const catalog = structuredClone(games);
+  const game = catalog[selectedGame] || {id:'draft',versions:[]};
+  if (!catalog.includes(game)) catalog.push(game);
+  for (const key of ['title','genre','description']) game[key] = field(key).value.trim() || '…';
+  game.isNew = field('isNew').checked;
+  const localCover = field('cover').files[0] || uploadedImages.get(game.cover);
+  if (localCover) game.cover = previewURL(localCover);
+  const version = game.versions[selectedVersion] || {file:'about:blank'};
+  if (!game.versions.includes(version)) game.versions.push(version);
+  version.name = field('name').value || '…';
+  version.caption = field('caption').value;
+  const announced = applyDefault(game,version);
+  if (!current() || selectedVersion==='new' || hasEdits(['name','caption','html','folder','primary','title','description','genre','cover','isNew','gameMessage','notifyGame','removeAlert'])) {
+    applyGameAlert(game,announced,!current());
+  }
+  return catalog;
+}
+function schedulePreview() {
+  clearTimeout(previewTimer);
+  const id = ++generation;
+  if (screenBox.hidden) return;
+  field('preview-status').textContent = 'Обновление…';
+  previewTimer = setTimeout(async () => {
+    try {
+      const snapshot = field('content').hidden ? structuredClone(content) : await saveContent(true);
+      if (!field('ad-editor').hidden) {
+        const pending = new Map();
+        pending.preview = true;
+        await readAds(snapshot,[],pending,true);
+      }
+      if (id!==generation) return;
+      draft = {type:'io-preview',content:snapshot,catalog:field('editor').hidden ? structuredClone(games) : previewCatalog()};
+      // Пока Pages собирает сайт, используем уже загруженные файлы из этой сессии.
+      const local = path => uploadedImages.has(path) ? previewURL(uploadedImages.get(path)) : path;
+      if (snapshot.previewGames) {
+        draft.catalog = snapshot.previewGames;
+        delete snapshot.previewGames;
+      }
+      for (const game of draft.catalog) game.cover = local(game.cover);
+      for (const story of snapshot.news) story.image = local(story.image);
+      for (const group of Object.values(snapshot.ads)) {
+        for (const ad of group.variants || [group]) ad.img = local(ad.img);
+      }
+      snapshot.previewInbox = (!field('content').hidden && field('area').value==='alerts') ||
+        (!field('editor').hidden && !field('message').hidden);
+      const frame = document.createElement('iframe');
+      frame.title = 'Предпросмотр сайта';
+      frame.src = 'index.html?preview';
+      try { scrollPosition = screenBox.firstChild?.contentWindow.scrollY || 0; } catch {}
+      screenBox.replaceChildren(frame);
+    } catch (error) { if (id===generation) field('preview-status').textContent = error.message; }
+  },400);
+}
+window.addEventListener('message',event=>{
+  if (event.origin!==location.origin || event.source!==screenBox.firstChild?.contentWindow) return;
+  if (event.data==='io-ready') event.source.postMessage(draft,location.origin);
+  if (event.data==='io-rendered') {
+    if (!field('ad-editor').hidden && (previewSlot || slotPicker.value==='popup')) {
+      previewSlot = slotPicker.value;
+      event.source.postMessage({type:'io-show-ad',slot:previewSlot},location.origin);
+      previewSlot = null;
+    } else event.source.scrollTo(0,scrollPosition);
+    field('preview-status').textContent = field('editor').hidden ? 'Черновик текущей вкладки' : 'Черновик · новые игры запускаются после публикации';
+  }
+});
+field('preview-toggle').onclick = () => {
+  screenBox.hidden = !screenBox.hidden;
+  field('preview-toggle').textContent = screenBox.hidden ? 'Показать сайт' : 'Скрыть сайт';
+  if (screenBox.hidden) {
+    screenBox.replaceChildren();
+    field('preview-status').textContent = '';
+    for (const url of previewFiles.values()) URL.revokeObjectURL(url);
+    previewFiles.clear();
+    draft = null;
+  }
+  schedulePreview();
+};
+field('mobile-preview').onchange = () => screenBox.classList.toggle('mobile',field('mobile-preview').checked);
+for (const id of ['content','editor','ad-editor']) {
+  const form = field(id);
+  form.addEventListener('input',schedulePreview);
+  form.addEventListener('change',schedulePreview);
+  form.addEventListener('click',e=>{ if (e.target.closest('button[type=button]')) schedulePreview(); });
+}
+
+function gamePage(id) {
+  for (const button of field('game-nav').children) {
+    const active = button.dataset.page===id;
+    button.setAttribute('aria-pressed',String(active));
+    field(button.dataset.page).hidden = !active;
+  }
+  field('next-files').hidden = id!=='card';
+}
+for (const button of field('game-nav').children) button.onclick = () => gamePage(button.dataset.page);
+field('next-files').onclick = () => gamePage('files');
+gamePage('card');
+for (const id of ['game','version']) {
+  field('new-'+id).onclick = () => {
+    const input = field(id);
+    if (input.value!=='new') {
+      input.value = 'new';
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    if (input.value==='new') field(id==='game'?'title':'name').focus();
+  };
+}
+let coverUrl;
+function showCover() {
+  if (coverUrl) URL.revokeObjectURL(coverUrl);
+  const file = field('cover').files[0] || uploadedImages.get(current()?.cover);
+  coverUrl = file && URL.createObjectURL(file);
+  const src = coverUrl || current()?.cover;
+  const image = field('game-cover');
+  image.hidden = !src;
+  if (src) image.src = src;
+  else image.removeAttribute('src');
+}
+field('cover').onchange = showCover;
+
+const lists = ['links','news','alerts'];
+function refreshList(id,index) {
+  const rows = [...field(id).children];
+  const picker = field(id+'-pick');
+  const selected = Math.max(0,Math.min(index,rows.length-1));
+  picker.replaceChildren(...rows.map((row,i)=>{
+    const title = (row.dataset.game ? '🎮 ' : '')+row.querySelector('input,textarea').value.trim().slice(0,65);
+    const date = row.querySelector('.story-date')?.value;
+    row.hidden = i!==selected;
+    return new Option((i+1)+'. '+([date,title].filter(Boolean).join(' · ') || 'Новая запись'),i);
+  }));
+  if (!rows.length) picker.add(new Option('Записей пока нет',''));
+  picker.disabled = !rows.length;
+  picker.selectedIndex = selected;
+}
+function showText() {
+  for (const id of ['texts','captions']) {
+    for (const label of field(id).children) label.hidden = label.querySelector('input,textarea').id!==field('text-pick').value;
+  }
+}
+function showArea() {
+  const id = field('area').value;
+  for (const group of field('content').querySelectorAll('[data-section]')) {
+    group.disabled = group.hidden = group.dataset.section!==id;
+  }
+  field('resetStyle').hidden = !Object.hasOwn(designFields,id);
+  field('format-help').hidden = !['news','ticker','SITE','sidebar','headings'].includes(id);
+  field('content').querySelector('.primary').textContent = 'Опубликовать раздел «'+field('area').selectedOptions[0].dataset.title+'»';
+}
+function setupSections() {
+  const groups = field('content').querySelectorAll('[data-section]');
+  field('area').replaceChildren(...[...groups].map(group=>new Option(group.dataset.title,group.dataset.section)));
+  field('area').onchange = showArea;
+  field('text-pick').replaceChildren(...Object.entries(designFields.SITE[1]).map(([key,name])=>new Option(name,'SITE-'+key)));
+  field('text-pick').onchange = showText;
+  for (const option of field('area').options) option.dataset.title = option.text;
+  showArea();
+  showText();
+  for (const id of lists) {
+    const box = field(id);
+    const picker = field(id+'-pick');
+    refreshList(id,0);
+    picker.onchange = () => refreshList(id,picker.selectedIndex);
+    box.oninput = () => refreshList(id,picker.selectedIndex);
+    const add = field({links:'addLink',news:'addNews',alerts:'addAlert'}[id]);
+    const create = add.onclick;
+    add.onclick = () => {
+      create();
+      refreshList(id,id==='links' ? box.children.length-1 : 0);
+      box.querySelector('fieldset:not([hidden]) :is(input,textarea)').focus();
+    };
+    box.onclick = event => {
+      if (!event.target.closest('button')) return;
+      const active = [...box.children].findIndex(row=>!row.hidden);
+      refreshList(id,active<0 ? picker.selectedIndex : active);
+    };
+  }
+  markSections('*');
+  for (const event of ['input','change','click']) field('content').addEventListener(event,()=>markSections());
+}
+for (const id of ['content','editor']) {
+  const form = field(id);
+  form.addEventListener('invalid',event=>{
+    if (event.target!==form.querySelector('input:invalid,textarea:invalid,select:invalid')) return;
+    if (id==='editor') {
+      const page = event.target.closest('section');
+      if (page) gamePage(page.id);
+    } else if (event.target.id.startsWith('SITE-')) {
+      field('text-pick').value = event.target.id;
+      showText();
+    } else {
+      const row = event.target.closest('fieldset:not([data-section])');
+      if (row && lists.includes(row.parentNode.id)) refreshList(row.parentNode.id,[...row.parentNode.children].indexOf(row));
+    }
+  },true);
+}
+
+const savedSections = new Map();
+function markSections(saved) {
+  const dirty = [];
+  for (const option of field('area').options) {
+    const key = option.value;
+    const group = field('content').querySelector('[data-section="'+key+'"]');
+    const values = [...group.querySelectorAll('input,textarea,select:not([id$="-pick"])')].map(input=>{
+      if (input.type==='checkbox') return input.checked;
+      if (input.type==='file') return input.files[0]?.name;
+      return input.value;
+    });
+    const snapshot = JSON.stringify(values);
+    if (saved==='*' || saved===key) savedSections.set(key,snapshot);
+    const changed = snapshot!==savedSections.get(key);
+    if (changed) dirty.push(option.dataset.title);
+    const label = (changed?'✎ ':'')+option.dataset.title;
+    if (option.text!==label) option.text = label;
+  }
+  field('drafts').hidden = !dirty.length;
+  field('drafts').textContent = '✎ Не опубликовано — '+dirty.join(', ');
+}
