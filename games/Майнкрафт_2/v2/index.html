@@ -1,0 +1,1609 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minecraft Village — GLB Walkers</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #87c3f5;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 5;
+    }
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+    }
+    #crosshair::before {
+      top: 6px; left: 0; width: 14px; height: 2px;
+    }
+    #crosshair::after {
+      left: 6px; top: 0; width: 2px; height: 14px;
+    }
+    #compass {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(15, 20, 28, 0.55);
+      color: #eef4fb;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      z-index: 8;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+      white-space: nowrap;
+    }
+    #btn-settings {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 12;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(15, 20, 28, 0.72);
+      color: #f4f7fb;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      backdrop-filter: blur(4px);
+    }
+    #btn-settings:hover {
+      background: rgba(28, 36, 50, 0.9);
+    }
+    #settings-panel {
+      position: fixed;
+      top: 52px;
+      right: 14px;
+      width: 300px;
+      max-width: calc(100vw - 28px);
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(16, 21, 30, 0.92);
+      color: #f4f7fb;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: none;
+      z-index: 25;
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+    }
+    #settings-panel h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 9px 0;
+    }
+    .setting-row label {
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .setting-row select,
+    .setting-row input[type="range"] {
+      accent-color: #60a5fa;
+    }
+    .setting-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .setting-actions button {
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      flex: 1;
+    }
+    .setting-actions button:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    #toast {
+      position: fixed;
+      bottom: 174px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(24, 30, 42, 0.82);
+      color: #fde68a;
+      font-size: 13px;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 12;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; }
+    #prompt {
+      position: fixed;
+      bottom: 132px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: rgba(15, 20, 28, 0.78);
+      color: #f4f7fb;
+      font-size: 13px;
+      display: none;
+      z-index: 10;
+      pointer-events: none;
+    }
+    #dialogue {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(580px, calc(100vw - 32px));
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: rgba(16, 21, 30, 0.9);
+      color: #f4f7fb;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: none;
+      z-index: 20;
+      backdrop-filter: blur(6px);
+    }
+    #dialogue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    #dialogue-mode {
+      font-size: 12px;
+      font-weight: 500;
+      color: #93c5fd;
+    }
+    #dialogue-text {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #e2e8f0;
+      margin-bottom: 12px;
+    }
+    #dialogue-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    #dialogue-actions button {
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+    }
+    #dialogue-actions button:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    #sleep-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 11, 22, 0);
+      pointer-events: none;
+      z-index: 15;
+      transition: background 0.5s ease;
+    }
+    #sleep-overlay.active {
+      background: rgba(7, 11, 22, 0.65);
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="compass">С · 0, 0</div>
+  <button id="btn-settings" type="button">Настройки (O)</button>
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+  <div id="prompt">E — поговорить · F — следовать за мной · ЛКМ — погладить</div>
+  <div id="sleep-overlay"></div>
+
+  <div id="settings-panel">
+    <h3>
+      <span>Настройки</span>
+      <span style="font-size:11px;color:#94a3b8;font-weight:400;">O / Esc</span>
+    </h3>
+
+    <div class="setting-row">
+      <label for="opt-mutation">Мутация: 3-я рука (средняя)</label>
+      <input id="opt-mutation" type="checkbox" />
+    </div>
+
+    <div class="setting-row">
+      <label for="opt-time">Время суток</label>
+      <select id="opt-time">
+        <option value="0">День</option>
+        <option value="1">Закат</option>
+        <option value="2">Ночь</option>
+      </select>
+    </div>
+
+    <div class="setting-row">
+      <label for="opt-sound">Звук шагов</label>
+      <input id="opt-sound" type="checkbox" checked />
+    </div>
+
+    <div class="setting-row">
+      <label for="opt-follow-dist">Дистанция NPC: <span id="val-follow-dist">2.8</span>м</label>
+      <input id="opt-follow-dist" type="range" min="1.6" max="6.0" step="0.2" value="2.8" />
+    </div>
+
+    <div class="setting-actions">
+      <button id="btn-tp-square" type="button">К площади (H)</button>
+      <button id="btn-reset-settings" type="button">Сброс</button>
+    </div>
+  </div>
+
+  <div id="dialogue">
+    <div id="dialogue-header">
+      <span id="dialogue-name">NPC</span>
+      <span id="dialogue-mode">Режим: рядом</span>
+    </div>
+    <div id="dialogue-text">...</div>
+    <div id="dialogue-actions">
+      <button id="btn-talk" type="button">Сказать ещё</button>
+      <button id="btn-pet" type="button">Погладить ♥</button>
+      <button id="btn-follow" type="button">Следовать за мной</button>
+      <button id="btn-close" type="button">Закрыть (Esc)</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+    const WORLD_HALF = 85;
+    const WALK_BOUND = 58;
+
+    const ANIMAL_FOLLOW_RADIUS = 13;
+    const ANIMAL_MAX_DIST = 19;
+
+    const NPC_FOLLOW_RADIUS = 12;
+    const NPC_MAX_DIST = 18;
+    const INTERACT_DIST = 4.4;
+
+    const MODEL_CONFIG = [
+      {
+        file: 'belith.glb',
+        name: 'Белит',
+        rotY: 0,
+        height: 2.4,
+        lines: [
+          'Привет! В домах поставили кровати, так что можно зайти передохнуть.',
+          'Овцы и свиньи сегодня не отходят далеко от тебя.',
+          'Куда пойдём дальше — по дороге или к дальним домикам?',
+        ],
+      },
+      {
+        file: 'jenny_2.glb',
+        name: 'Дженни',
+        rotY: Math.PI,
+        height: 2.4,
+        lines: [
+          'Я готова идти за тобой, просто скажи.',
+          'В деревне стало намного уютнее с фонарями и интерьером.',
+          'Смотри под ноги — рядом со мной могут бродить животные.',
+        ],
+      },
+    ];
+
+    const HOUSES = [
+      { x: -12, z: -12, wall: 0xb8926a, roof: 0x70422c, bed: 0xc93b3b },
+      { x: 12,  z: -12, wall: 0xc4b696, roof: 0x4e6944, bed: 0x3b6cc9 },
+      { x: -12, z: 12,  wall: 0xa88664, roof: 0x5c6069, bed: 0x3ba859 },
+      { x: 13,  z: 13,  wall: 0xbc9e76, roof: 0x7d4834, bed: 0xc93b3b },
+      { x: -34, z: -20, wall: 0xb5916d, roof: 0x6b4432, bed: 0x8d42c9 },
+      { x: 34,  z: -24, wall: 0xc2b293, roof: 0x4d6842, bed: 0x3b6cc9 },
+      { x: -32, z: 28,  wall: 0xa38566, roof: 0x565d68, bed: 0xd48a2c },
+      { x: 32,  z: 26,  wall: 0xb99a74, roof: 0x7c4a35, bed: 0xc93b3b },
+    ];
+
+    const settings = {
+      mutationThirdArm: false,
+      timePreset: 0,
+      soundEnabled: true,
+      npcFollowStopDist: 2.8,
+    };
+
+    const bedSpots = [];
+    const colliders = [];
+    function addCollider(cx, cz, w, d) {
+      colliders.push({
+        minX: cx - w * 0.5,
+        maxX: cx + w * 0.5,
+        minZ: cz - d * 0.5,
+        maxZ: cz + d * 0.5,
+      });
+    }
+
+    function resolveCollisions(pos, radius) {
+      for (const c of colliders) {
+        const nearestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+        const nearestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+        const dx = pos.x - nearestX;
+        const dz = pos.z - nearestZ;
+        const distSq = dx * dx + dz * dz;
+
+        if (distSq < radius * radius) {
+          if (distSq > 1e-6) {
+            const dist = Math.sqrt(distSq);
+            const push = radius - dist;
+            pos.x += (dx / dist) * push;
+            pos.z += (dz / dist) * push;
+          } else {
+            const penLeft = Math.abs(pos.x - c.minX);
+            const penRight = Math.abs(c.maxX - pos.x);
+            const penTop = Math.abs(pos.z - c.minZ);
+            const penBottom = Math.abs(c.maxZ - pos.z);
+            const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+            if (minPen === penLeft) pos.x = c.minX - radius;
+            else if (minPen === penRight) pos.x = c.maxX + radius;
+            else if (minPen === penTop) pos.z = c.minZ - radius;
+            else pos.z = c.maxZ + radius;
+          }
+        }
+      }
+    }
+
+    function isInsideCollider(x, z, radius = 0.6) {
+      for (const c of colliders) {
+        if (x > c.minX - radius && x < c.maxX + radius && z > c.minZ - radius && z < c.maxZ + radius) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    let audioCtx = null;
+    function playStepSound(onWood = false) {
+      if (!settings.soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = onWood ? 'triangle' : 'sine';
+        const baseFreq = onWood ? 155 : 95;
+        osc.frequency.setValueAtTime(baseFreq + Math.random() * 22, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(42, audioCtx.currentTime + 0.065);
+        gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.07);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.075);
+      } catch (_) {}
+    }
+
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    }
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87c3f5);
+    scene.fog = new THREE.Fog(0x87c3f5, 55, 165);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.08, 320);
+    camera.position.set(0, 1.8, 16);
+    scene.add(camera);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new PointerLockControls(camera, renderer.domElement);
+
+    // UI элементов
+    const promptEl = document.getElementById('prompt');
+    const dialogueEl = document.getElementById('dialogue');
+    const dialogueNameEl = document.getElementById('dialogue-name');
+    const dialogueModeEl = document.getElementById('dialogue-mode');
+    const dialogueTextEl = document.getElementById('dialogue-text');
+    const btnTalk = document.getElementById('btn-talk');
+    const btnPet = document.getElementById('btn-pet');
+    const btnFollow = document.getElementById('btn-follow');
+    const btnClose = document.getElementById('btn-close');
+    const sleepOverlay = document.getElementById('sleep-overlay');
+    const compassEl = document.getElementById('compass');
+
+    const btnSettings = document.getElementById('btn-settings');
+    const settingsPanel = document.getElementById('settings-panel');
+    const optMutation = document.getElementById('opt-mutation');
+    const optTime = document.getElementById('opt-time');
+    const optSound = document.getElementById('opt-sound');
+    const optFollowDist = document.getElementById('opt-follow-dist');
+    const valFollowDist = document.getElementById('val-follow-dist');
+    const btnTpSquare = document.getElementById('btn-tp-square');
+    const btnResetSettings = document.getElementById('btn-reset-settings');
+
+    let activeNpc = null;
+    let dialogueOpen = false;
+    let settingsOpen = false;
+    let petSwingTimer = 0;
+    let isSleeping = false;
+    let sleepTimer = 0;
+
+    function syncSettingsUI() {
+      optMutation.checked = settings.mutationThirdArm;
+      optTime.value = String(settings.timePreset);
+      optSound.checked = settings.soundEnabled;
+      optFollowDist.value = String(settings.npcFollowStopDist);
+      valFollowDist.textContent = settings.npcFollowStopDist.toFixed(1);
+      playerArms.middleArm.visible = settings.mutationThirdArm;
+    }
+
+    function openSettings() {
+      closeDialogue();
+      settingsOpen = true;
+      settingsPanel.style.display = 'block';
+      if (controls.isLocked) controls.unlock();
+    }
+
+    function closeSettings() {
+      settingsOpen = false;
+      settingsPanel.style.display = 'none';
+    }
+
+    btnSettings.addEventListener('click', () => {
+      if (settingsOpen) closeSettings();
+      else openSettings();
+    });
+
+    optMutation.addEventListener('change', () => {
+      settings.mutationThirdArm = optMutation.checked;
+      playerArms.middleArm.visible = settings.mutationThirdArm;
+      showToast(settings.mutationThirdArm ? 'Мутация включена: 3-я рука' : 'Мутация выключена');
+    });
+
+    optTime.addEventListener('change', () => {
+      settings.timePreset = Number(optTime.value);
+      const labels = ['День', 'Закат', 'Ночь'];
+      showToast(`Время суток: ${labels[settings.timePreset]}`);
+    });
+
+    optSound.addEventListener('change', () => {
+      settings.soundEnabled = optSound.checked;
+      showToast(settings.soundEnabled ? 'Звук шагов включён' : 'Звук шагов выключен');
+    });
+
+    optFollowDist.addEventListener('input', () => {
+      settings.npcFollowStopDist = Number(optFollowDist.value);
+      valFollowDist.textContent = settings.npcFollowStopDist.toFixed(1);
+    });
+
+    btnTpSquare.addEventListener('click', () => {
+      camera.position.set(0, 1.8, 16);
+      showToast('Телепорт к площади');
+    });
+
+    btnResetSettings.addEventListener('click', () => {
+      settings.mutationThirdArm = false;
+      settings.timePreset = 0;
+      settings.soundEnabled = true;
+      settings.npcFollowStopDist = 2.8;
+      syncSettingsUI();
+      showToast('Настройки сброшены');
+    });
+
+    function refreshDialogueUI() {
+      if (!activeNpc) return;
+      dialogueNameEl.textContent = activeNpc.name;
+      dialogueModeEl.textContent = activeNpc.followPlayer ? 'Режим: следует за тобой' : 'Режим: рядом';
+      dialogueTextEl.textContent = activeNpc.lines[activeNpc.lineIndex % activeNpc.lines.length];
+      btnFollow.textContent = activeNpc.followPlayer ? 'Стоять / гулять рядом' : 'Следовать за мной';
+    }
+
+    function openDialogue(npc) {
+      closeSettings();
+      activeNpc = npc;
+      dialogueOpen = true;
+      npc.talking = true;
+      npc.pause = 0;
+      refreshDialogueUI();
+      dialogueEl.style.display = 'block';
+      promptEl.style.display = 'none';
+      if (controls.isLocked) controls.unlock();
+    }
+
+    function closeDialogue() {
+      if (activeNpc) activeNpc.talking = false;
+      dialogueOpen = false;
+      activeNpc = null;
+      dialogueEl.style.display = 'none';
+    }
+
+    btnTalk.addEventListener('click', () => {
+      if (!activeNpc) return;
+      activeNpc.lineIndex = (activeNpc.lineIndex + 1) % activeNpc.lines.length;
+      refreshDialogueUI();
+    });
+
+    btnFollow.addEventListener('click', () => {
+      if (!activeNpc) return;
+      activeNpc.followPlayer = !activeNpc.followPlayer;
+      activeNpc.lineIndex = activeNpc.followPlayer ? 0 : 2;
+      refreshDialogueUI();
+    });
+
+    btnClose.addEventListener('click', () => closeDialogue());
+
+    // Свет и звёзды
+    const hemi = new THREE.HemisphereLight(0xdff2ff, 0x4d6b3c, 0.95);
+    scene.add(hemi);
+
+    const dirLight = new THREE.DirectionalLight(0xfff4dc, 1.8);
+    dirLight.position.set(42, 60, 34);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    const d = 68;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    const starsGeo = new THREE.BufferGeometry();
+    const starPositions = [];
+    for (let i = 0; i < 450; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.45;
+      const r = 165;
+      starPositions.push(
+        Math.cos(theta) * Math.sin(phi) * r,
+        Math.cos(phi) * r + 10,
+        Math.sin(theta) * Math.sin(phi) * r
+      );
+    }
+    starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+    const starsMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.4, transparent: true, opacity: 0 });
+    const stars = new THREE.Points(starsGeo, starsMat);
+    scene.add(stars);
+
+    const lampBulbs = [];
+    const indoorLights = [];
+
+    const texCache = new Map();
+    function makeBlockTexture(baseHex, noiseAlpha = 0.14) {
+      const key = `${baseHex}_${noiseAlpha}`;
+      if (texCache.has(key)) return texCache.get(key);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 64, 64);
+
+      let seed = 1337;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      for (let y = 0; y < 64; y += 4) {
+        for (let x = 0; x < 64; x += 4) {
+          const v = rand();
+          ctx.fillStyle = v > 0.5
+            ? `rgba(255,255,255,${noiseAlpha * v})`
+            : `rgba(0,0,0,${noiseAlpha * (1 - v)})`;
+          ctx.fillRect(x, y, 4, 4);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestMipmapLinearFilter;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      texCache.set(key, tex);
+      return tex;
+    }
+
+    function boxMesh(w, h, d, colorHex, x, y, z, shadow = true, collide = false) {
+      const mat = new THREE.MeshStandardMaterial({
+        map: makeBlockTexture('#' + colorHex.toString(16).padStart(6, '0'), 0.12),
+        roughness: 0.9,
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      if (collide) addCollider(x, z, w, d);
+      return mesh;
+    }
+
+    const smokeParticles = [];
+    const smokeGeo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+    const smokeMat = new THREE.MeshBasicMaterial({ color: 0xe6ecf2, transparent: true, opacity: 0.55 });
+
+    function buildHouseWithInterior(h) {
+      const W = 7.0;
+      const D = 7.0;
+      const H = 4.4;
+      const T = 0.45;
+      const doorW = 1.8;
+      const doorH = 2.7;
+      const sideW = (W - doorW) * 0.5;
+
+      boxMesh(W, 0.16, D, 0x8a6944, h.x, 0.08, h.z, false, false);
+      boxMesh(W, H, T, h.wall, h.x, H / 2, h.z - D / 2 + T / 2, true, true);
+      boxMesh(T, H, D - T * 2, h.wall, h.x - W / 2 + T / 2, H / 2, h.z, true, true);
+      boxMesh(T, H, D - T * 2, h.wall, h.x + W / 2 - T / 2, H / 2, h.z, true, true);
+      boxMesh(sideW, H, T, h.wall, h.x - W / 2 + sideW / 2, H / 2, h.z + D / 2 - T / 2, true, true);
+      boxMesh(sideW, H, T, h.wall, h.x + W / 2 - sideW / 2, H / 2, h.z + D / 2 - T / 2, true, true);
+      boxMesh(doorW, H - doorH, T, h.wall, h.x, doorH + (H - doorH) / 2, h.z + D / 2 - T / 2, true, false);
+
+      boxMesh(1.1, 1.1, 0.12, 0x9bd7eb, h.x - 2.1, 2.3, h.z + D / 2 + 0.04, false, false);
+      boxMesh(1.1, 1.1, 0.12, 0x9bd7eb, h.x + 2.1, 2.3, h.z + D / 2 + 0.04, false, false);
+
+      boxMesh(W + 1.0, 0.9, D + 1.0, h.roof, h.x, H + 0.45, h.z, true, false);
+      boxMesh(W - 1.4, 0.85, D - 1.4, h.roof, h.x, H + 1.3, h.z, true, false);
+
+      const chimX = h.x + 2.1;
+      const chimZ = h.z - 2.0;
+      boxMesh(0.9, 1.8, 0.9, 0x6e6862, chimX, H + 1.6, chimZ, true, false);
+      for (let i = 0; i < 4; i++) {
+        const p = new THREE.Mesh(smokeGeo, smokeMat.clone());
+        p.position.set(chimX, H + 2.7 + i * 0.9, chimZ);
+        scene.add(p);
+        smokeParticles.push({ mesh: p, baseX: chimX, baseZ: chimZ, baseY: H + 2.6, phase: Math.random() * 10 });
+      }
+
+      const bx = h.x - 1.95;
+      const bz = h.z - 1.75;
+      boxMesh(1.35, 0.35, 2.25, 0x6b4423, bx, 0.36, bz, true, true);
+      boxMesh(1.28, 0.28, 1.55, h.bed, bx, 0.66, bz + 0.32, true, false);
+      boxMesh(1.26, 0.26, 0.62, 0xf2f2ec, bx, 0.66, bz - 0.78, true, false);
+      bedSpots.push({ x: bx, z: bz + 1.35 });
+
+      const tx = h.x + 1.85;
+      const tz = h.z - 1.85;
+      boxMesh(1.5, 0.18, 1.1, 0x7c5432, tx, 0.98, tz, true, true);
+      boxMesh(0.2, 0.82, 0.2, 0x5c3c22, tx - 0.58, 0.55, tz - 0.38, true, false);
+      boxMesh(0.2, 0.82, 0.2, 0x5c3c22, tx + 0.58, 0.55, tz - 0.38, true, false);
+      boxMesh(0.2, 0.82, 0.2, 0x5c3c22, tx - 0.58, 0.55, tz + 0.38, true, false);
+      boxMesh(0.2, 0.82, 0.2, 0x5c3c22, tx + 0.58, 0.55, tz + 0.38, true, false);
+
+      boxMesh(0.95, 0.82, 0.85, 0x9c6b30, h.x + 2.35, 0.56, h.z + 0.65, true, true);
+      boxMesh(0.18, 0.22, 0.08, 0xd8d8d8, h.x + 1.86, 0.65, h.z + 0.65, false, false);
+
+      boxMesh(2.4, 0.06, 2.2, h.bed, h.x, 0.18, h.z + 0.2, false, false);
+
+      const indoorLamp = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, 0.4, 0.6),
+        new THREE.MeshBasicMaterial({ color: 0xffe694 })
+      );
+      indoorLamp.position.set(h.x, H - 0.2, h.z);
+      scene.add(indoorLamp);
+      lampBulbs.push(indoorLamp);
+
+      const indoorLight = new THREE.PointLight(0xffdf9a, 1.4, 10, 1.6);
+      indoorLight.position.set(h.x, H - 0.8, h.z);
+      scene.add(indoorLight);
+      indoorLights.push(indoorLight);
+    }
+
+    function buildVillage() {
+      const groundTex = makeBlockTexture('#5ca34a', 0.16);
+      groundTex.repeat.set(70, 70);
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(WORLD_HALF * 2.1, WORLD_HALF * 2.1),
+        new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      boxMesh(12, 0.12, 12, 0x96918a, 0, 0.06, 0, false, false);
+      boxMesh(3.6, 0.1, 130, 0xb09c74, 0, 0.05, 0, false, false);
+      boxMesh(130, 0.1, 3.6, 0xb09c74, 0, 0.05, 0, false, false);
+
+      for (const h of HOUSES) buildHouseWithInterior(h);
+
+      const lampOffsets = [-52, -38, -24, -8, 8, 24, 38, 52];
+      for (const o of lampOffsets) {
+        const pairs = [[o, -2.9], [o, 2.9], [-2.9, o], [2.9, o]];
+        for (const [x, z] of pairs) {
+          if (Math.abs(x) < 6 && Math.abs(z) < 6) continue;
+          boxMesh(0.35, 3.6, 0.35, 0x5a3e28, x, 1.8, z, true, true);
+          const bulb = new THREE.Mesh(
+            new THREE.BoxGeometry(0.9, 0.9, 0.9),
+            new THREE.MeshBasicMaterial({ color: 0xffe078 })
+          );
+          bulb.position.set(x, 3.8, z);
+          scene.add(bulb);
+          lampBulbs.push(bulb);
+        }
+      }
+
+      const trees = [
+        [-22, -6], [-20, 18], [22, -18], [23, 6], [6, -24], [-7, 24],
+        [-45, -10], [-48, 12], [-42, -38], [-25, -45], [0, -48], [24, -46],
+        [46, -38], [50, -8], [48, 18], [44, 42], [20, 48], [-4, 46],
+        [-28, 44], [-50, 38], [-58, 0], [58, 0], [0, 58], [0, -58],
+      ];
+      for (const [x, z] of trees) {
+        boxMesh(1.1, 3.6, 1.1, 0x66442a, x, 1.8, z, true, true);
+        boxMesh(3.4, 2.6, 3.4, 0x3a8436, x, 4.3, z, true, false);
+        boxMesh(2.0, 1.6, 2.0, 0x48963e, x, 6.0, z, true, false);
+      }
+    }
+
+    const critters = [];
+    function spawnCritters() {
+      const colors = [0xfff078, 0xffd6e7, 0xbef264, 0xfde047];
+      for (let i = 0; i < 24; i++) {
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.16, 0.16),
+          new THREE.MeshBasicMaterial({ color: colors[i % colors.length] })
+        );
+        const cx = THREE.MathUtils.randFloat(-45, 45);
+        const cz = THREE.MathUtils.randFloat(-45, 45);
+        m.position.set(cx, THREE.MathUtils.randFloat(1.2, 4.5), cz);
+        scene.add(m);
+        critters.push({
+          mesh: m,
+          cx,
+          cz,
+          baseY: m.position.y,
+          radius: THREE.MathUtils.randFloat(2, 6),
+          speed: THREE.MathUtils.randFloat(0.6, 1.4),
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+    // Сердечки (с подъёмом и пульсацией)
+    const hearts = [];
+    function spawnHeart(x, y, z, count = 1) {
+      for (let i = 0; i < count; i++) {
+        const h = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.24, 0.24),
+          new THREE.MeshBasicMaterial({ color: 0xff4d6d })
+        );
+        h.position.set(
+          x + (Math.random() - 0.5) * 0.65,
+          y + i * 0.22,
+          z + (Math.random() - 0.5) * 0.65
+        );
+        scene.add(h);
+        hearts.push({ mesh: h, life: 1.15, vx: (Math.random() - 0.5) * 0.4 });
+      }
+    }
+
+    // Левая рука / Средняя рука (мутация) / Правая рука
+    function buildPlayerArms() {
+      const armsGroup = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.85 });
+      const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x2b6cb0, roughness: 0.9 });
+      const mutMat = new THREE.MeshStandardMaterial({ color: 0xd9779f, roughness: 0.82 });
+
+      function makeArm(x, y, z, rotX, rotY, rotZ, isMut = false) {
+        const arm = new THREE.Group();
+        const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.18), isMut ? mutMat : sleeveMat);
+        sleeve.position.set(0, 0.12, 0.02);
+        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.16), isMut ? mutMat : skinMat);
+        hand.position.set(0, -0.14, 0);
+        arm.add(sleeve, hand);
+        arm.position.set(x, y, z);
+        arm.rotation.set(rotX, rotY, rotZ);
+        return arm;
+      }
+
+      const leftArm = makeArm(-0.46, -0.34, -0.62, -0.55, 0.14, -0.16, false);
+      const middleArm = makeArm(0.0, -0.44, -0.66, -0.78, 0, 0, true);
+      middleArm.visible = false;
+      const rightArm = makeArm(0.46, -0.34, -0.62, -0.55, -0.14, 0.16, false);
+
+      armsGroup.add(leftArm, middleArm, rightArm);
+      camera.add(armsGroup);
+      return { leftArm, middleArm, rightArm };
+    }
+
+    const playerArms = buildPlayerArms();
+
+    function makeSheepMesh() {
+      const group = new THREE.Group();
+      const woolMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.95 });
+      const faceMat = new THREE.MeshStandardMaterial({ color: 0xd8b4a0, roughness: 0.9 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+      const legMat = new THREE.MeshStandardMaterial({ color: 0xc2a290, roughness: 0.9 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.78, 1.3), woolMat);
+      body.position.set(0, 0.92, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.62), faceMat);
+      head.position.set(0, 1.18, 0.78);
+      const woolCap = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.54), woolMat);
+      woolCap.position.set(0, 1.44, 0.72);
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.05), eyeMat);
+      eyeL.position.set(-0.16, 1.24, 1.09);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.16;
+
+      group.add(body, head, woolCap, eyeL, eyeR);
+
+      const legs = [];
+      const legPos = [[-0.28, 0.32, 0.42], [0.28, 0.32, 0.42], [-0.28, 0.32, -0.42], [0.28, 0.32, -0.42]];
+      for (const [lx, ly, lz] of legPos) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.64, 0.22), legMat);
+        leg.position.set(lx, ly, lz);
+        group.add(leg);
+        legs.push(leg);
+      }
+
+      group.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+      return { group, legs };
+    }
+
+    function makePigMesh() {
+      const group = new THREE.Group();
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf4a4b4, roughness: 0.88 });
+      const snoutMat = new THREE.MeshStandardMaterial({ color: 0xe6849c, roughness: 0.88 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.68, 1.22), pinkMat);
+      body.position.set(0, 0.68, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.62, 0.64), pinkMat);
+      head.position.set(0, 0.92, 0.72);
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.14), snoutMat);
+      snout.position.set(0, 0.82, 1.07);
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.05), eyeMat);
+      eyeL.position.set(-0.2, 1.0, 1.04);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.2;
+
+      group.add(body, head, snout, eyeL, eyeR);
+
+      const legs = [];
+      const legPos = [[-0.26, 0.2, 0.4], [0.26, 0.2, 0.4], [-0.26, 0.2, -0.4], [0.26, 0.2, -0.4]];
+      for (const [lx, ly, lz] of legPos) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.4, 0.24), pinkMat);
+        leg.position.set(lx, ly, lz);
+        group.add(leg);
+        legs.push(leg);
+      }
+
+      group.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+      return { group, legs };
+    }
+
+    function pickTargetAroundPlayer(radius) {
+      for (let tries = 0; tries < 40; tries++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = THREE.MathUtils.randFloat(2.5, radius);
+        const x = THREE.MathUtils.clamp(camera.position.x + Math.cos(angle) * dist, -WALK_BOUND, WALK_BOUND);
+        const z = THREE.MathUtils.clamp(camera.position.z + Math.sin(angle) * dist, -WALK_BOUND, WALK_BOUND);
+        if (!isInsideCollider(x, z, 0.9)) {
+          return new THREE.Vector3(x, 0, z);
+        }
+      }
+      return new THREE.Vector3(camera.position.x, 0, camera.position.z + 3);
+    }
+
+    const animals = [];
+    function spawnAnimals() {
+      const types = ['sheep', 'sheep', 'pig', 'pig'];
+      types.forEach((type, i) => {
+        const isSheep = type === 'sheep';
+        const { group, legs } = isSheep ? makeSheepMesh() : makePigMesh();
+        const angle = (i / types.length) * Math.PI * 2;
+        group.position.set(
+          camera.position.x + Math.cos(angle) * 6,
+          0,
+          camera.position.z + Math.sin(angle) * 6
+        );
+        scene.add(group);
+        animals.push({
+          type,
+          root: group,
+          legs,
+          radius: 0.65,
+          speed: isSheep ? 1.7 : 1.5,
+          pause: THREE.MathUtils.randFloat(0.4, 1.8),
+          target: pickTargetAroundPlayer(ANIMAL_FOLLOW_RADIUS),
+          walkTime: Math.random() * Math.PI * 2,
+          stuckTime: 0,
+        });
+      });
+    }
+
+    function normalizeAndGround(obj, targetHeight = 2.4) {
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      if (size.y > 1e-4) {
+        const factor = targetHeight / size.y;
+        obj.scale.multiplyScalar(factor);
+      }
+      obj.updateMatrixWorld(true);
+      const boxAfter = new THREE.Box3().setFromObject(obj);
+      obj.position.y -= boxAfter.min.y;
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+    }
+
+    function findProceduralRig(visual) {
+      const rig = { leftLeg: null, rightLeg: null, leftArm: null, rightArm: null, head: null, hasLimbs: false };
+      const isLeft = (n) => /(^|[^a-z])(l|left)([^a-z]|$)|_l$|\.l$/i.test(n);
+      const isRight = (n) => /(^|[^a-z])(r|right)([^a-z]|$)|_r$|\.r$/i.test(n);
+
+      visual.traverse((node) => {
+        const n = (node.name || '').toLowerCase();
+        if (!n) return;
+        const isLegName = /leg|thigh|upleg|hip_l|hip_r|foot/.test(n) && !/shin|calf|knee|toe/.test(n);
+        const isArmName = /arm|upperarm|shoulder/.test(n) && !/forearm|elbow|hand|wrist|finger/.test(n);
+        const isHeadName = /^head$|_head|head_/i.test(n) || (n.includes('head') && !n.includes('band') && !n.includes('gear'));
+
+        if (isLegName) {
+          if (isLeft(n) && !rig.leftLeg) rig.leftLeg = { node, baseRotX: node.rotation.x };
+          else if (isRight(n) && !rig.rightLeg) rig.rightLeg = { node, baseRotX: node.rotation.x };
+        } else if (isArmName) {
+          if (isLeft(n) && !rig.leftArm) rig.leftArm = { node, baseRotX: node.rotation.x };
+          else if (isRight(n) && !rig.rightArm) rig.rightArm = { node, baseRotX: node.rotation.x };
+        } else if (isHeadName && !rig.head) {
+          rig.head = { node, baseRotY: node.rotation.y };
+        }
+      });
+
+      rig.hasLimbs = Boolean(rig.leftLeg || rig.rightLeg || rig.leftArm || rig.rightArm);
+      return rig;
+    }
+
+    function makeFallbackWalker(colorHex = 0x3b82f6) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 1.0, 0.5),
+        new THREE.MeshStandardMaterial({ color: colorHex })
+      );
+      body.position.y = 1.25;
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7, 0.7, 0.7),
+        new THREE.MeshStandardMaterial({ color: 0xf1c27d })
+      );
+      head.name = 'Head';
+      head.position.y = 2.1;
+
+      const legGeo = new THREE.BoxGeometry(0.35, 0.8, 0.4);
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a });
+      const leftLeg = new THREE.Mesh(legGeo, legMat);
+      leftLeg.name = 'LeftLeg';
+      leftLeg.position.set(-0.22, 0.4, 0);
+      const rightLeg = new THREE.Mesh(legGeo, legMat);
+      rightLeg.name = 'RightLeg';
+      rightLeg.position.set(0.22, 0.4, 0);
+
+      const armGeo = new THREE.BoxGeometry(0.3, 0.9, 0.35);
+      const leftArm = new THREE.Mesh(armGeo, new THREE.MeshStandardMaterial({ color: colorHex }));
+      leftArm.name = 'LeftArm';
+      leftArm.position.set(-0.6, 1.25, 0);
+      const rightArm = new THREE.Mesh(armGeo, new THREE.MeshStandardMaterial({ color: colorHex }));
+      rightArm.name = 'RightArm';
+      rightArm.position.set(0.6, 1.25, 0);
+
+      group.add(body, head, leftLeg, rightLeg, leftArm, rightArm);
+      group.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+      return group;
+    }
+
+    const walkers = [];
+
+    function spawnWalker(modelData, startPos, speed) {
+      const root = new THREE.Group();
+      root.position.set(startPos.x, 0, startPos.z);
+
+      const pivot = new THREE.Group();
+      root.add(pivot);
+
+      let visual;
+      if (modelData) {
+        visual = SkeletonUtils.clone(modelData.scene);
+        normalizeAndGround(visual, modelData.height);
+        pivot.rotation.y = modelData.rotY || 0;
+      } else {
+        visual = makeFallbackWalker();
+      }
+
+      const rig = findProceduralRig(visual);
+      pivot.add(visual);
+      scene.add(root);
+
+      walkers.push({
+        name: modelData ? modelData.name : 'Житель',
+        lines: modelData ? modelData.lines : ['Привет!'],
+        lineIndex: 0,
+        followPlayer: false,
+        talking: false,
+        root,
+        pivot,
+        rig,
+        radius: 0.55,
+        speed,
+        pause: THREE.MathUtils.randFloat(0.2, 1.2),
+        target: pickTargetAroundPlayer(NPC_FOLLOW_RADIUS),
+        phase: Math.random() * Math.PI * 2,
+        walkTime: 0,
+        stuckTime: 0,
+      });
+    }
+
+    async function loadModelsSafe(configs) {
+      const loader = new GLTFLoader();
+      const loaded = [];
+      for (const cfg of configs) {
+        try {
+          const gltf = await loader.loadAsync(`./${cfg.file}`);
+          loaded.push({ ...cfg, scene: gltf.scene });
+        } catch (_) {}
+      }
+      return loaded;
+    }
+
+    buildVillage();
+    spawnAnimals();
+    spawnCritters();
+
+    const npcSpawns = [
+      new THREE.Vector3(-4.5, 0, 12),
+      new THREE.Vector3(4.5, 0, 12),
+    ];
+
+    loadModelsSafe(MODEL_CONFIG).then((loaded) => {
+      if (loaded.length > 0) {
+        loaded.forEach((cfg, i) => spawnWalker(cfg, npcSpawns[i % npcSpawns.length], 3.4));
+      } else {
+        npcSpawns.forEach((pos) => spawnWalker(null, pos, 3.2));
+      }
+    });
+
+    function getNearestNpc() {
+      let best = null;
+      let bestDist = INTERACT_DIST;
+      for (const w of walkers) {
+        const dist = Math.hypot(w.root.position.x - camera.position.x, w.root.position.z - camera.position.z);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = w;
+        }
+      }
+      return best;
+    }
+
+    function getNearestBed() {
+      for (const b of bedSpots) {
+        if (Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < 3.4) return b;
+      }
+      return null;
+    }
+
+    function petTarget(targetType, pos, label) {
+      petSwingTimer = 0.48;
+      spawnHeart(pos.x, targetType === 'npc' ? 2.55 : 1.85, pos.z, 3);
+      showToast(label);
+    }
+
+    function triggerPetFromLook() {
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const lookXZ = new THREE.Vector3(forward.x, 0, forward.z).normalize();
+
+      // Сначала проверяем NPC
+      let bestNpc = null;
+      let bestNpcDist = 4.2;
+      for (const w of walkers) {
+        const toNpc = new THREE.Vector3(w.root.position.x - camera.position.x, 0, w.root.position.z - camera.position.z);
+        const dist = toNpc.length();
+        if (dist < bestNpcDist) {
+          toNpc.normalize();
+          if (toNpc.dot(lookXZ) > 0.5) {
+            bestNpcDist = dist;
+            bestNpc = w;
+          }
+        }
+      }
+      if (bestNpc) {
+        petTarget('npc', bestNpc.root.position, `${bestNpc.name} улыбается ♥`);
+        return;
+      }
+
+      // Затем животных
+      for (const a of animals) {
+        const toAnimal = new THREE.Vector3(a.root.position.x - camera.position.x, 0, a.root.position.z - camera.position.z);
+        const dist = toAnimal.length();
+        if (dist < 4.0) {
+          toAnimal.normalize();
+          if (toAnimal.dot(lookXZ) > 0.52) {
+            petTarget('animal', a.root.position, a.type === 'sheep' ? 'Овечка радостно блеет ♥' : 'Свинка довольна ♥');
+            return;
+          }
+        }
+      }
+
+      // Даже если никого нет в конусе — всё равно делаем взмах рукой
+      petSwingTimer = 0.36;
+    }
+
+    btnPet.addEventListener('click', () => {
+      if (!activeNpc) return;
+      petTarget('npc', activeNpc.root.position, `${activeNpc.name} улыбается ♥`);
+    });
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || !controls.isLocked || dialogueOpen || settingsOpen) return;
+      triggerPetFromLook();
+    });
+
+    renderer.domElement.addEventListener('click', () => {
+      if (!dialogueOpen && !settingsOpen && !controls.isLocked) controls.lock();
+    });
+
+    const keys = {};
+    let playerVelY = 0;
+    let isGrounded = true;
+    let playerWalkPhase = 0;
+    let stepAccumulator = 0;
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyO') {
+        if (settingsOpen) closeSettings();
+        else openSettings();
+        return;
+      }
+      if (e.code === 'Escape') {
+        if (settingsOpen) { closeSettings(); return; }
+        if (dialogueOpen) { closeDialogue(); return; }
+      }
+      if (e.code === 'KeyE') {
+        if (dialogueOpen) closeDialogue();
+        else {
+          const near = getNearestNpc();
+          if (near) openDialogue(near);
+        }
+      }
+      if (e.code === 'KeyF') {
+        const near = activeNpc || getNearestNpc();
+        if (near) {
+          near.followPlayer = !near.followPlayer;
+          near.lineIndex = near.followPlayer ? 0 : 2;
+          showToast(`${near.name}: ${near.followPlayer ? 'следует за тобой' : 'гуляет рядом'}`);
+          if (dialogueOpen && activeNpc === near) refreshDialogueUI();
+        }
+      }
+      if (e.code === 'KeyT') {
+        settings.timePreset = (settings.timePreset + 1) % 3;
+        syncSettingsUI();
+        const labels = ['День', 'Закат', 'Ночь'];
+        showToast(`Время суток: ${labels[settings.timePreset]}`);
+      }
+      if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
+        settings.timePreset = Number(e.code.replace('Digit', '')) - 1;
+        syncSettingsUI();
+      }
+      if (e.code === 'KeyH') {
+        camera.position.set(0, 1.8, 16);
+        showToast('Телепорт к площади');
+      }
+      if (e.code === 'KeyM') {
+        settings.soundEnabled = !settings.soundEnabled;
+        syncSettingsUI();
+        showToast(settings.soundEnabled ? 'Звук включён' : 'Звук выключен');
+      }
+      if (e.code === 'KeyR' && !isSleeping) {
+        const bed = getNearestBed();
+        if (bed) {
+          isSleeping = true;
+          sleepTimer = 3.2;
+          sleepOverlay.classList.add('active');
+          showToast('Отдыхаешь на кровати...');
+        }
+      }
+      if (e.code === 'Space' && isGrounded && controls.isLocked && !dialogueOpen && !settingsOpen && !isSleeping) {
+        playerVelY = 7.8;
+        isGrounded = false;
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    let timeBlend = 0;
+    function updateLighting(dt) {
+      timeBlend = THREE.MathUtils.lerp(timeBlend, settings.timePreset, dt * 2.2);
+      const daySky = new THREE.Color(0x87c3f5);
+      const duskSky = new THREE.Color(0xe68a5c);
+      const nightSky = new THREE.Color(0x0d172b);
+
+      const currentSky = new THREE.Color();
+      if (timeBlend < 1) currentSky.lerpColors(daySky, duskSky, timeBlend);
+      else currentSky.lerpColors(duskSky, nightSky, timeBlend - 1);
+
+      scene.background.copy(currentSky);
+      scene.fog.color.copy(currentSky);
+
+      const nightFactor = THREE.MathUtils.clamp((timeBlend - 0.8) / 1.2, 0, 1);
+      dirLight.intensity = THREE.MathUtils.lerp(1.8, 0.25, nightFactor);
+      hemi.intensity = THREE.MathUtils.lerp(0.95, 0.28, nightFactor);
+      starsMat.opacity = nightFactor * 0.9;
+
+      for (const l of indoorLights) l.intensity = THREE.MathUtils.lerp(1.2, 2.8, nightFactor);
+      for (const b of lampBulbs) b.material.color.setHex(nightFactor > 0.4 ? 0xfff0a8 : 0xffe078);
+    }
+
+    function updateCompass() {
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      const yaw = Math.atan2(-dir.x, -dir.z);
+      const deg = ((THREE.MathUtils.radToDeg(yaw) % 360) + 360) % 360;
+      const dirs = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
+      const label = dirs[Math.round(deg / 45) % 8];
+      const following = walkers.filter((w) => w.followPlayer).map((w) => w.name);
+      const followTxt = following.length ? ` · с тобой: ${following.join(', ')}` : '';
+      const mutTxt = settings.mutationThirdArm ? ' · 3-я рука' : '';
+      compassEl.textContent = `${label} · ${Math.round(camera.position.x)}, ${Math.round(camera.position.z)}${followTxt}${mutTxt}`;
+    }
+
+    function updatePlayer(dt, elapsed) {
+      if (isSleeping) {
+        sleepTimer -= dt;
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.05, dt * 5);
+        if (sleepTimer <= 0) {
+          isSleeping = false;
+          sleepOverlay.classList.remove('active');
+          camera.position.y = 1.8;
+          showToast('Силы восстановлены');
+        }
+        return;
+      }
+
+      const forward = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+      const right = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+      const moving = controls.isLocked && !dialogueOpen && !settingsOpen && (forward !== 0 || right !== 0);
+      const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 12.5 : 7.5;
+
+      if (moving) {
+        const dir = new THREE.Vector3(right, 0, forward).normalize();
+        controls.moveRight(dir.x * speed * dt);
+        controls.moveForward(dir.z * speed * dt);
+        playerWalkPhase += dt * speed * 1.45;
+
+        stepAccumulator += dt * speed;
+        if (stepAccumulator > 3.6 && isGrounded) {
+          stepAccumulator = 0;
+          const onWood = HOUSES.some((h) => Math.abs(camera.position.x - h.x) < 3.6 && Math.abs(camera.position.z - h.z) < 3.6);
+          playStepSound(onWood);
+        }
+      }
+
+      resolveCollisions(camera.position, 0.52);
+
+      playerVelY -= 21 * dt;
+      camera.position.y += playerVelY * dt;
+      const eyeHeight = 1.8 + (moving ? Math.abs(Math.sin(playerWalkPhase)) * 0.06 : 0);
+      if (camera.position.y <= eyeHeight) {
+        camera.position.y = eyeHeight;
+        playerVelY = 0;
+        isGrounded = true;
+      }
+
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -WALK_BOUND - 18, WALK_BOUND + 18);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -WALK_BOUND - 18, WALK_BOUND + 18);
+
+      // Анимация рук: при мутации гладит только средняя рука (вперёд-назад)
+      const breath = Math.sin(elapsed * 2.1) * 0.012;
+      const swing = moving ? Math.sin(playerWalkPhase) * 0.16 : 0;
+      const lift = moving ? Math.abs(Math.cos(playerWalkPhase)) * 0.03 : 0;
+
+      let petWave = 0;
+      if (petSwingTimer > 0) {
+        petSwingTimer = Math.max(0, petSwingTimer - dt);
+        const t = 1 - petSwingTimer / 0.48;
+        petWave = Math.sin(t * Math.PI * 3);
+      }
+
+      if (settings.mutationThirdArm) {
+        // Левая и правая руки спокойны, двигается только средняя рука вперёд-назад
+        playerArms.leftArm.position.y = -0.34 + breath;
+        playerArms.leftArm.rotation.x = -0.55;
+        playerArms.rightArm.position.y = -0.34 + breath;
+        playerArms.rightArm.rotation.x = -0.55;
+
+        playerArms.middleArm.position.z = -0.66 - Math.abs(petWave) * 0.24;
+        playerArms.middleArm.position.y = -0.44 + breath + petWave * 0.04;
+        playerArms.middleArm.rotation.x = -0.78 - petWave * 0.55;
+      } else {
+        playerArms.leftArm.position.z = -0.62;
+        playerArms.rightArm.position.z = -0.62;
+        playerArms.leftArm.position.y = -0.34 + breath + lift;
+        playerArms.leftArm.rotation.x = -0.55 + swing;
+        playerArms.rightArm.position.y = -0.34 + breath + lift + Math.abs(petWave) * 0.08;
+        playerArms.rightArm.rotation.x = -0.55 - swing - petWave * 0.65;
+      }
+
+      const nearNpc = getNearestNpc();
+      const nearBed = getNearestBed();
+      if (!dialogueOpen && !settingsOpen && nearNpc) {
+        promptEl.textContent = `${nearNpc.name}: E — поговорить · F — ${nearNpc.followPlayer ? 'остановить следование' : 'следовать за мной'} · ЛКМ — погладить`;
+        promptEl.style.display = 'block';
+      } else if (!dialogueOpen && !settingsOpen && nearBed) {
+        promptEl.textContent = 'R — отдохнуть на кровати · T — время суток · O — настройки';
+        promptEl.style.display = 'block';
+      } else {
+        promptEl.style.display = 'none';
+      }
+    }
+
+    function animateLimb(part, targetX, dt) {
+      if (!part) return;
+      part.node.rotation.x = THREE.MathUtils.lerp(part.node.rotation.x, part.baseRotX + targetX, dt * 10);
+    }
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      updateLighting(dt);
+      updatePlayer(dt, elapsed);
+      updateCompass();
+
+      for (const p of smokeParticles) {
+        p.phase += dt * 0.55;
+        const cycle = p.phase % 1;
+        p.mesh.position.y = p.baseY + cycle * 4.2;
+        p.mesh.position.x = p.baseX + Math.sin(elapsed * 1.3 + p.phase * 4) * 0.35;
+        p.mesh.material.opacity = (1 - cycle) * 0.45;
+      }
+
+      for (const c of critters) {
+        c.phase += dt * c.speed;
+        c.mesh.position.x = c.cx + Math.cos(c.phase) * c.radius;
+        c.mesh.position.z = c.cz + Math.sin(c.phase * 0.8) * c.radius;
+        c.mesh.position.y = c.baseY + Math.sin(c.phase * 2.4) * 0.45;
+      }
+
+      for (let i = hearts.length - 1; i >= 0; i--) {
+        const h = hearts[i];
+        h.life -= dt;
+        h.mesh.position.y += dt * 1.35;
+        h.mesh.position.x += h.vx * dt;
+        h.mesh.rotation.y += dt * 3.5;
+        const s = Math.max(0.01, h.life / 1.15);
+        h.mesh.scale.setScalar(s);
+        if (h.life <= 0) {
+          scene.remove(h.mesh);
+          hearts.splice(i, 1);
+        }
+      }
+
+      for (const w of walkers) {
+        const distToPlayer = Math.hypot(
+          w.root.position.x - camera.position.x,
+          w.root.position.z - camera.position.z
+        );
+
+        if (w.talking) {
+          const yawToPlayer = Math.atan2(
+            camera.position.x - w.root.position.x,
+            camera.position.z - w.root.position.z
+          );
+          let diff = yawToPlayer - w.root.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          w.root.rotation.y += diff * Math.min(1, dt * 8);
+
+          w.pivot.position.y = THREE.MathUtils.lerp(w.pivot.position.y, Math.sin(elapsed * 3.2 + w.phase) * 0.03, dt * 8);
+          w.pivot.rotation.z = THREE.MathUtils.lerp(w.pivot.rotation.z, 0, dt * 8);
+          w.pivot.rotation.x = THREE.MathUtils.lerp(w.pivot.rotation.x, 0, dt * 8);
+          animateLimb(w.rig.leftLeg, 0, dt);
+          animateLimb(w.rig.rightLeg, 0, dt);
+          animateLimb(w.rig.leftArm, 0, dt);
+          animateLimb(w.rig.rightArm, 0, dt);
+          continue;
+        }
+
+        let goalX = w.target.x;
+        let goalZ = w.target.z;
+        let shouldMove = true;
+        let moveSpeed = w.speed;
+
+        if (w.followPlayer) {
+          goalX = camera.position.x;
+          goalZ = camera.position.z;
+          shouldMove = distToPlayer > settings.npcFollowStopDist;
+          moveSpeed = distToPlayer > 11 ? 7.6 : 5.4;
+        } else {
+          if (distToPlayer > NPC_MAX_DIST) {
+            w.pause = 0;
+            w.target = pickTargetAroundPlayer(7);
+          }
+          if (w.pause > 0) {
+            w.pause -= dt;
+            shouldMove = false;
+          } else {
+            const dGoal = Math.hypot(w.target.x - w.root.position.x, w.target.z - w.root.position.z);
+            if (dGoal < 0.5) {
+              w.pause = THREE.MathUtils.randFloat(0.9, 2.4);
+              w.target = pickTargetAroundPlayer(NPC_FOLLOW_RADIUS);
+              shouldMove = false;
+            }
+          }
+        }
+
+        if (!shouldMove) {
+          w.stuckTime = 0;
+          w.pivot.position.y = THREE.MathUtils.lerp(w.pivot.position.y, Math.sin(elapsed * 2.2 + w.phase) * 0.025, dt * 6);
+          w.pivot.rotation.z = THREE.MathUtils.lerp(w.pivot.rotation.z, 0, dt * 8);
+          w.pivot.rotation.x = THREE.MathUtils.lerp(w.pivot.rotation.x, 0, dt * 8);
+          animateLimb(w.rig.leftLeg, 0, dt);
+          animateLimb(w.rig.rightLeg, 0, dt);
+          animateLimb(w.rig.leftArm, 0, dt);
+          animateLimb(w.rig.rightArm, 0, dt);
+          continue;
+        }
+
+        const prevX = w.root.position.x;
+        const prevZ = w.root.position.z;
+        const dx = goalX - prevX;
+        const dz = goalZ - prevZ;
+        const dist = Math.hypot(dx, dz) || 1;
+        const step = Math.min(dist, moveSpeed * dt);
+
+        w.root.position.x += (dx / dist) * step;
+        w.root.position.z += (dz / dist) * step;
+        resolveCollisions(w.root.position, w.radius);
+
+        if (Math.hypot(w.root.position.x - prevX, w.root.position.z - prevZ) < step * 0.25) {
+          w.stuckTime += dt;
+          if (w.stuckTime > 1.4) {
+            w.stuckTime = 0;
+            w.target = pickTargetAroundPlayer(7);
+          }
+        } else {
+          w.stuckTime = 0;
+        }
+
+        const targetYaw = Math.atan2(dx, dz);
+        let diff = targetYaw - w.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        w.root.rotation.y += diff * Math.min(1, dt * 8);
+
+        w.walkTime += dt * moveSpeed * 4.2;
+        const s = Math.sin(w.walkTime);
+        w.pivot.position.y = Math.abs(s) * 0.16;
+        w.pivot.rotation.z = s * 0.08;
+        w.pivot.rotation.x = 0.05;
+
+        animateLimb(w.rig.leftLeg,   s * 0.55, dt);
+        animateLimb(w.rig.rightLeg, -s * 0.55, dt);
+        animateLimb(w.rig.leftArm,  -s * 0.45, dt);
+        animateLimb(w.rig.rightArm,  s * 0.45, dt);
+      }
+
+      for (const a of animals) {
+        const distToPlayer = Math.hypot(
+          a.root.position.x - camera.position.x,
+          a.root.position.z - camera.position.z
+        );
+
+        if (distToPlayer > ANIMAL_MAX_DIST) {
+          a.pause = 0;
+          a.target = pickTargetAroundPlayer(7);
+        }
+
+        if (a.pause > 0) {
+          a.pause -= dt;
+          for (const leg of a.legs) leg.rotation.x = THREE.MathUtils.lerp(leg.rotation.x, 0, dt * 8);
+          continue;
+        }
+
+        const prevX = a.root.position.x;
+        const prevZ = a.root.position.z;
+        const dx = a.target.x - prevX;
+        const dz = a.target.z - prevZ;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist < 0.5) {
+          a.pause = THREE.MathUtils.randFloat(0.9, 2.5);
+          a.target = pickTargetAroundPlayer(ANIMAL_FOLLOW_RADIUS);
+          continue;
+        }
+
+        const moveSpeed = distToPlayer > ANIMAL_MAX_DIST ? a.speed * 1.5 : a.speed;
+        const step = Math.min(dist, moveSpeed * dt);
+        a.root.position.x += (dx / dist) * step;
+        a.root.position.z += (dz / dist) * step;
+        resolveCollisions(a.root.position, a.radius);
+
+        if (Math.hypot(a.root.position.x - prevX, a.root.position.z - prevZ) < step * 0.25) {
+          a.stuckTime += dt;
+          if (a.stuckTime > 1.5) {
+            a.stuckTime = 0;
+            a.target = pickTargetAroundPlayer(7);
+          }
+        } else {
+          a.stuckTime = 0;
+        }
+
+        const targetYaw = Math.atan2(dx, dz);
+        let diff = targetYaw - a.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        a.root.rotation.y += diff * Math.min(1, dt * 6);
+
+        a.walkTime += dt * moveSpeed * 5.2;
+        const s = Math.sin(a.walkTime) * 0.45;
+        a.legs[0].rotation.x = s;
+        a.legs[1].rotation.x = -s;
+        a.legs[2].rotation.x = -s;
+        a.legs[3].rotation.x = s;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    syncSettingsUI();
+    animate();
+  </script>
+</body>
+</html>
