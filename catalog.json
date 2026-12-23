@@ -88,27 +88,5 @@
       "at": "2026-12-23T13:11:27.791Z",
       "text": "Новая игра! Тактическая Стрельба 2.0"
     }
-  },
-  {
-    "id": "eb26577c-640e-4af6-8a93-7b569ad917ff",
-    "versions": [
-      {
-        "name": "v2",
-        "caption": "SEX UPDATE",
-        "file": "games/%D0%9C%D0%B0%D0%B9%D0%BD%D0%BA%D1%80%D0%B0%D1%84%D1%82_2/v2/index.html"
-      }
-    ],
-    "isNew": true,
-    "title": "Майнкрафт 2",
-    "genre": "Песочница",
-    "description": "**Внимание** #NSFW# !!! Кубическая деревня со свиньями, овцами и NPC. Всех можно гладить.",
-    "folder": "Майнкрафт_2",
-    "defaultFile": "games/%D0%9C%D0%B0%D0%B9%D0%BD%D0%BA%D1%80%D0%B0%D1%84%D1%82_2/v2/index.html",
-    "alert": {
-      "id": "a87a68ad-92b4-41e6-916b-ed8bfa6e7b4c",
-      "at": "2026-12-23T15:02:52.729Z",
-      "text": "Новая игра! Майнкрафт 2 — v2",
-      "versionFile": "games/%D0%9C%D0%B0%D0%B9%D0%BD%D0%BA%D1%80%D0%B0%D1%84%D1%82_2/v2/index.html"
-    }
   }
 ]
