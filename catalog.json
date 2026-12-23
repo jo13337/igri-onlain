@@ -29,9 +29,15 @@
       }
     ],
     "cover": "ads/jojo-chess.html.jpg",
-    "isNew": true,
+    "isNew": false,
     "folder": "jojo-chess",
-    "defaultFile": "games/jojo-chess/v1/index.html"
+    "defaultFile": "games/jojo-chess/v1/index.html",
+    "alert": {
+      "id": "24be0908-a726-4560-b5e5-eae782cb0cc9",
+      "at": "2026-12-23T13:59:37.861Z",
+      "text": "Обновление игры! Шахматы ДЖО — v1",
+      "versionFile": "games/jojo-chess/v1/index.html"
+    }
   },
   {
     "id": "guard",
