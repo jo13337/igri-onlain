@@ -115,5 +115,27 @@
       "text": "Новая игра! Майнкрафт 2",
       "versionFile": "games/%D0%9C%D0%B0%D0%B9%D0%BD%D0%BA%D1%80%D0%B0%D1%84%D1%82_2/v1/index.html"
     }
+  },
+  {
+    "id": "c9173912-8dba-4cfa-ad75-87534f7cbb76",
+    "versions": [
+      {
+        "name": "v0.2.1",
+        "caption": "",
+        "file": "games/Proxy_Doll/v0.2.1/index.html"
+      }
+    ],
+    "isNew": true,
+    "title": "Proxy Doll",
+    "genre": "18+ NSFW",
+    "description": "https://myjuovertime.itch.io/proxy-doll",
+    "folder": "Proxy_Doll",
+    "defaultFile": "games/Proxy_Doll/v0.2.1/index.html",
+    "alert": {
+      "id": "f7a89ce2-d8ba-4f9c-a921-e195e6edf5b0",
+      "at": "2026-12-23T16:27:21.255Z",
+      "text": "Новая игра! Proxy Doll — v0.2.1",
+      "versionFile": "games/Proxy_Doll/v0.2.1/index.html"
+    }
   }
 ]
