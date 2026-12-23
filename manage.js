@@ -87,7 +87,7 @@ for (const id of ['delete-game','delete-version']) {
     try {
       if (!await deleteSelection(whole)) return;
       schedulePreview();
-      notice(whole ? 'Игра удалена. GitHub Actions удалит голосование при синхронизации.' : 'Версия удалена.');
+      notice(whole ? 'Игра удалена. Голосование исчезнет после обновления каталога.' : 'Версия удалена.');
       window.scrollTo(0,0);
     } catch (error) {
       notice(error.message);

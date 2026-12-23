@@ -21,7 +21,9 @@ async function start() {
     ...game, file:game.versions.find(v=>v.file===game.defaultFile)?.file || game.versions[0].file, cat:game.genre,
     desc:game.description, thumb:game.cover, _i:index
   });
-  let GAMES = catalog.map(makeCard);
+  const adult = Symbol('18+');
+  let restricted = catalog.filter(isRestrictedGame).map(makeCard);
+  let GAMES = catalog.filter(g=>!isRestrictedGame(g)).map(makeCard);
   let catalogJSON = JSON.stringify(catalog);
   const {jokes:JOKES,horoscopes:HOROSCOPES} = content;
   const design = content.design || {};
@@ -31,7 +33,6 @@ async function start() {
     }
   }
   const voting = sharedVoting(catalog,content,()=>{ if (state.sort === 'rate') renderList(); });
-  $('stars-key').textContent = Ballots.starHint;
   setupInbox(catalog,content,load,save,isPreview,refreshCatalog,id=>{
     const game = getGame(id);
     if (!game) return false;
@@ -184,7 +185,7 @@ var state = {
 $("sort").value = state.sort;
 var plays = load("io_plays", {});
 function savedFavorites() {
-  return [...new Set(load("io_favs", []))].filter(getGame);
+  return [...new Set(load("io_favs", []))].filter(id=>getGame(id) || restricted.some(g=>g.id===id));
 }
 var favs = savedFavorites();
 window.addEventListener('storage', event => {
@@ -199,7 +200,9 @@ function refreshCatalog(next) {
   const json = JSON.stringify(next);
   if (catalogJSON===json) return;
   const previous = new Map(GAMES.map(g=>[g.id,g]));
-  GAMES = next.map((game,index)=>{
+  restricted = next.filter(isRestrictedGame).map(makeCard);
+  if (currentGame && !next.some(g=>g.id===currentGame.id && isRestrictedGame(g)===isRestrictedGame(currentGame))) closePlayer();
+  GAMES = next.filter(g=>!isRestrictedGame(g)).map((game,index)=>{
     const card = makeCard(game,index);
     const old = previous.get(game.id);
     if (old && old.defaultFile===game.defaultFile && old.file!==(old.defaultFile || old.versions[0].file) &&
@@ -208,9 +211,13 @@ function refreshCatalog(next) {
   });
   catalogJSON = json;
   $('total-games').textContent = GAMES.length;
-  if (!['Все','Избранное'].includes(state.cat) && !GAMES.some(g=>g.cat===state.cat)) state.cat='Все';
+  const validCategory = state.cat===adult ? restricted.length :
+    ['Все','Избранное'].includes(state.cat) || GAMES.some(g=>g.cat===state.cat);
+  if (!validCategory) state.cat='Все';
   favs = savedFavorites();
   $('again').hidden = true;
+  $('again').onclick = null;
+  $('again').textContent = '';
   lastPlayed(getGame(prefs.lastGame));
   recentGames();
   voting.updateGames(next);
@@ -275,11 +282,14 @@ $("turbo").onclick = function () {
 function play(g) {
   if (!g || g.file === "about:blank") return;
   $("popup-bg").style.display = "none";
+  if (isRestrictedGame(g) && state.cat!==adult) return;
   if (g.detailsOnly) { location.href = g.details; return; }
-  savePref("lastGame", g.id);
-  save('io_recent',[g.id,...load('io_recent',[]).filter(id=>id!==g.id)].slice(0,8));
-  recentGames();
-  lastPlayed(g);
+  if (!isRestrictedGame(g)) {
+    savePref("lastGame", g.id);
+    save('io_recent',[g.id,...load('io_recent',[]).filter(id=>id!==g.id)].slice(0,8));
+    recentGames();
+    lastPlayed(g);
+  }
   plays[g.id] = (plays[g.id] || 0) + 1;
   save("io_plays", plays);
   currentFile = g.file;
@@ -298,6 +308,7 @@ function closePlayer() {
   $("player-bg").style.display = "none";
   $("player-frame").src = "about:blank";
   currentFile = "";
+  $("player-title").textContent = "";
   currentGame = null;
   document.body.style.overflow = "";
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
@@ -415,9 +426,9 @@ function card(g) {
 /* ---------- список игр ---------- */
 function filtered() {
   var q = state.q.trim().toLowerCase();
-  var list = GAMES.filter(function (g) {
+  var list = (state.cat===adult ? restricted : GAMES).filter(function (g) {
     if (state.cat === "Избранное") { if (favs.indexOf(g.id) < 0) return false; }
-    else if (state.cat !== "Все" && g.cat !== state.cat) return false;
+    else if (state.cat !== adult && state.cat !== "Все" && g.cat !== state.cat) return false;
     if (state.onlyNew && !g.isNew) return false;
     if (q && (g.title + " " + g.desc + " " + g.cat).toLowerCase().indexOf(q) < 0) return false;
     return true;
@@ -471,10 +482,12 @@ function renderList() {
 function renderCats() {
   var tabs = $("tabs"), side = $("catlist");
   tabs.innerHTML = ""; side.innerHTML = "";
+  $('adult-toggle').hidden = !restricted.length;
+  $('adult-toggle').textContent = state.cat===adult ? '🔒 Выйти из 18+' : '🔒 18+ NSFW';
   var names = ["Все"].concat(Array.from(new Set(GAMES.map(g=>g.cat)))).concat(["Избранное"]);
   names.forEach(function (name) {
     var count = name === "Все" ? GAMES.length :
-      name === "Избранное" ? favs.length :
+      name === "Избранное" ? favs.filter(getGame).length :
       GAMES.filter(function (g) { return g.cat === name; }).length;
     var t = el("a", "tab" + (state.cat === name ? " on" : ""), name + " (" + count + ")");
     t.href = "#games";
@@ -488,6 +501,34 @@ function renderCats() {
     side.appendChild(li);
   });
 }
+const dialog = $('adult-dialog'), answer = $('adult-answer');
+function challenge(id) {
+  const a = rnd(11), b = rnd(11), plus = rnd(2);
+  const x = plus ? rnd(11-b) : Math.max(a,b);
+  const y = plus ? b : Math.min(a,b);
+  $('adult-task').textContent = x + (plus ? ' + ' : ' − ') + y + ' =';
+  answer.value = '';
+  if (!dialog.open) {
+    $('adult-error').textContent = '';
+    dialog.showModal();
+  }
+  answer.focus();
+  $('adult-form').onsubmit = event=>{
+    event.preventDefault();
+    if (answer.valueAsNumber !== (plus ? x+y : x-y)) {
+      $('adult-error').textContent = 'Неверно. Попробуйте ещё раз.';
+      return challenge(id);
+    }
+    dialog.close();
+    state.q = $('search').value = '';
+    state.onlyNew = false;
+    setCat(restricted.length ? adult : 'Все');
+    const game = restricted.find(g=>g.id===id);
+    if (game) play(game);
+  };
+}
+$('adult-cancel').onclick = ()=>dialog.close();
+$('adult-toggle').onclick = ()=>state.cat===adult ? goHome() : challenge();
 function setCat(name) { state.cat = name; state.page = 1; renderAll(); }
 
 /* ---------- игра дня ---------- */
@@ -762,6 +803,10 @@ if (isPreview) {
   try { id = decodeURIComponent(m[1]); } catch { return; }
   var g = getGame(id);
   if (g) play(g);
+  else if (restricted.some(game=>game.id===id)) {
+    history.replaceState(null,'',location.pathname + location.search);
+    challenge(id);
+  }
 })();
 }
 start().catch(error => { console.error(error); document.getElementById("games").textContent = "Ошибка загрузки каталога. Обновите страницу."; });

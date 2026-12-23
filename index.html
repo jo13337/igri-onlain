@@ -9,7 +9,7 @@
 <meta property="og:title" content="igriOnlain - Лучшие мини игры онлайн БЕСПЛАТНО!!!">
 <meta property="og:description" content="IgriOnlain - бесплатные мини-игры прямо в браузере. Без регистрации и СМС.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=111">
+<link rel="stylesheet" href="style.css?v=112">
 </head>
 <body>
 
@@ -125,10 +125,10 @@
           <button class="btn" id="btn-random2" data-btn="randomSearch">Мне повезёт!</button>
         </div>
         <details class="voting-help">
-          <summary>Как поставить оценку через GitHub?</summary>
-          Выберите игру и нажмите «Оценить». В открывшемся комментарии нажмите на смайлик и выберите реакцию.
-          <div id="stars-key"></div>
-          Для игр учитываются только звёзды. Оценки публичны. У каждого аккаунта учитывается последняя оставшаяся оценка.
+          <summary>Как голосовать?</summary>
+          Нажмите звезду под игрой, реакцию под новостью или вариант в опросе.
+          Для каждого пункта учитывается один голос с внешнего IP. Его можно изменить или снять.
+          У пользователей общей сети выбор может быть общим.
         </details>
         <div class="vote-toolbar"><button type="button" class="btn btn-s" id="refresh-votes">↻ Обновить голоса</button> <small role="status" id="vote-status"></small></div>
         <div class="btnrow">
@@ -136,6 +136,16 @@
           <button class="btn" id="btn-view" data-btn="view">Вид: список</button>
           <button class="btn" id="btn-reset" data-btn="resetFilters">Сбросить фильтры</button>
         </div>
+        <button id="adult-toggle" type="button" class="btn" hidden>🔒 18+ NSFW</button>
+        <dialog id="adult-dialog" aria-labelledby="adult-title">
+          <form id="adult-form">
+            <b id="adult-title">Раздел 18+ · Решите пример</b>
+            <p><label><span id="adult-task"></span> <input id="adult-answer" type="number" min="0" max="10" required autofocus inputmode="numeric"></label></p>
+            <p id="adult-error" role="alert"></p>
+            <button class="btn" type="submit">Войти</button>
+            <button class="btn" type="button" id="adult-cancel">Отмена</button>
+          </form>
+        </dialog>
         <div class="tabs" id="tabs" data-block="tabs"></div>
         <div id="found" class="found"></div>
 
@@ -146,7 +156,7 @@
 
         <details id="news" data-block="news" open>
           <summary id="news-title"></summary>
-          <p>Поставьте 👍 или 👎 в открывшемся комментарии GitHub.</p>
+          <p>Нажмите 👍 или 👎 под новостью.</p>
           <div id="news-list"></div>
         </details>
 
@@ -268,12 +278,11 @@
   <div class="greeting"><strong role="status"></strong><span></span></div>
   <button type="button" id="dismiss-party" class="btn">Закрыть ×</button>
 </div>
-<script src="holidays.js?v=111"></script>
-<script src="config.js?v=111"></script>
-<script src="portal.js?v=111"></script>
-<script src="ballots.js?v=111"></script>
-<script src="voting.js?v=111"></script>
-<script src="seasons.js?v=111"></script>
-<script src="site.js?v=111"></script>
+<script src="holidays.js?v=112"></script>
+<script src="config.js?v=112"></script>
+<script src="portal.js?v=112"></script>
+<script src="voting.js?v=113"></script>
+<script src="seasons.js?v=112"></script>
+<script src="site.js?v=112"></script>
 </body>
 </html>

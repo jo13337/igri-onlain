@@ -376,7 +376,6 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 .vote-toolbar{margin:5px 0;color:#384665}
 .voting-help{background:#fffce1;border:1px dotted #997100;padding:4px;font-size:11px;line-height:1.6}
 .voting-help summary,.score summary{cursor:pointer;color:#003399;font-weight:bold}
-#stars-key{font-weight:bold;color:#552000}
 [data-ballot]{margin:5px 0;line-height:1.45}
 .bulletin [data-ballot]{margin:8px}
 .vote-link{display:inline-block;background:#eef1ff;color:#002c85;border:2px outset #eee;padding:2px 5px;font:bold 11px Tahoma,Arial;text-decoration:none}
@@ -384,7 +383,6 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 .vote-link:active{border-style:inset}
 .score{margin:3px 0;font-size:11px}
 .score>div{margin-left:12px}
-.score-stars{font: bold 16px Arial;letter-spacing:1px;background:linear-gradient(to right,#ee8900 var(--fill),#a4a5aa var(--fill));background-clip:text;color:transparent}
 #poll p{margin:6px 0}
 #poll .poll-row{margin-top:7px}
 
@@ -528,3 +526,18 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 .admin #task-list label{margin:4px;overflow-wrap:anywhere}
 .admin #task-list label:has(:checked){text-decoration:line-through;color:#555}
 .footer a{color:#fff59b}
+
+#adult-dialog { background:#fff6be; color:#241000; border:4px ridge #1764ae; text-align:center; }
+#adult-dialog::backdrop { background:#0009; }
+#adult-answer { width:4em; font-size:18px; }
+#adult-error { color:#a00; }
+#adult-toggle[hidden] { display:none; }
+
+.vote-link { cursor:pointer; min-height:26px }
+.vote-link:disabled { cursor:wait; opacity:.65 }
+.vote-link[aria-pressed=true] { background:#ffde68; color:#4b2500; border-style:inset }
+.vote-stars { display:inline-flex }
+.vote-stars .vote-link { font: bold 19px Arial; padding:1px 2px; color:#767676; min-width:25px }
+.vote-stars .lit { color:#a55000; background:#ffed9a }
+.vote-stars .vote-link[aria-pressed=true] { background:#fc0; color:#5c2000 }
+[data-ballot] small { display:block; color:#aa3000 }

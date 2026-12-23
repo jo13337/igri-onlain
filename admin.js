@@ -328,14 +328,11 @@ async function submitChanges(event,saveChanges) {
   if (form.inert) return;
   form.inert = true;
   window.scrollTo(0,0);
-  field('workflow').hidden = true;
   notice('Сохранение на GitHub…');
   try {
     await saveChanges();
     schedulePreview();
-    notice(saveChanges===publish ? 'Сохранено. GitHub Actions подготовит голосование автоматически после публикации.' : 'Сохранено. GitHub Pages обновит сайт через несколько минут.');
-    field('workflow').href = 'https://github.com/jo13337/igri-onlain/actions/workflows/ballots.yml';
-    field('workflow').hidden = false;
+    notice('Сохранено. После публикации сайта голосования обновятся автоматически.');
   } catch (error) { notice(error.message); }
   finally { form.inert = false; window.scrollTo(0,0); }
 };
@@ -583,7 +580,7 @@ field('ad-editor').addEventListener('invalid',event=>{
   box?.reveal();
 },true);
 function dailyOptions(value) {
-  field('daily').replaceChildren(new Option('🎲 Случайная каждый день',''),...games.map(g=>new Option(g.title,g.id)));
+  field('daily').replaceChildren(new Option('🎲 Случайная каждый день',''),...games.filter(g=>!isRestrictedGame(g)).map(g=>new Option(g.title,g.id)));
   field('daily').value = games.some(g=>g.id===value) ? value : '';
 }
 async function setupContent() {

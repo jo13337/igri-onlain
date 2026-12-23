@@ -32,6 +32,10 @@ function safeLink(url) {
   } catch { return false; }
 }
 
+function isRestrictedGame(game) {
+  return /nsfw|18\s*\+/i.test(game.genre);
+}
+
 function setupInbox(catalog, content, load, save, preview=false, refreshCatalog, openGame) {
   const byId = id => document.getElementById(id);
   const toggle = byId('mail-toggle');
@@ -96,8 +100,9 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
     }
   }
   function update(games, data, initial) {
-    const next = [...(data.alerts || [])];
-    for (const game of games) if (game.alert) next.push({...game.alert,game:game.id});
+    const hidden = new Set(games.filter(isRestrictedGame).map(game=>game.id));
+    const next = (data.alerts || []).filter(item=>!hidden.has(item.game));
+    for (const game of games) if (game.alert && !hidden.has(game.id)) next.push({...game.alert,game:game.id});
     next.sort((a,b) => Date.parse(b.at)-Date.parse(a.at));
     if (!initial && JSON.stringify(messages) === JSON.stringify(next)) return;
     const incoming = next.filter(item => !messages.some(old => old.id === item.id));
