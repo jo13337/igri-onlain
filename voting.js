@@ -5,7 +5,11 @@ function sharedVoting(games, content, resort) {
   const endpoint = /^[a-z0-9]{20}$/.test(project || '') ? 'https://'+project+'.supabase.co/functions/v1/votes' : '';
   const status = document.getElementById('vote-status');
   const refresh = document.getElementById('refresh-votes');
-  let results = {}, busy = false, queued = false, last = 0;
+  let results = {}, busy = false, queued = false, last = 0, retry, retries = 0, waiting = false;
+  function missingTargets() {
+    return games.some(g=>!results['game:'+g.id]) ||
+      content.news.some(n=>!results['news:'+n.id]) || !results['poll:'+content.poll.id];
+  }
   const errors = new Map();
   const total = score => score.counts.reduce((sum,n)=>sum+n,0);
   const average = score => score && total(score) ?
@@ -17,7 +21,9 @@ function sharedVoting(games, content, resort) {
       node.hidden = true;
       return;
     }
-    const score = results[key];
+    const score = results[key] || (isPreview ? {
+      counts:Array(key.startsWith('game:') ? 5 : key.startsWith('news:') ? 2 : content.poll.options.length).fill(0),mine:0
+    } : null);
     const count = score ? total(score) : '…';
     const open = node.querySelector('details')?.open;
     node.replaceChildren();
@@ -82,7 +88,8 @@ function sharedVoting(games, content, resort) {
     if (score?.mine) node.append(' ',button(0,'Снять','Снять голос с этого IP'));
     const hint = document.createElement('small');
     hint.setAttribute('role','status');
-    hint.textContent = errors.get(key) || (!score && !busy && last ? 'Голосование временно недоступно' : '');
+    hint.textContent = errors.get(key) || (isPreview ? 'Предпросмотр · голоса не отправляются' :
+      !score && !busy && last ? (waiting ? 'Готовим голосование…' : 'Голосование временно недоступно') : '');
     node.append(hint);
   }
 
@@ -100,6 +107,7 @@ function sharedVoting(games, content, resort) {
     }
     if (busy) { if (!key) queued = true; return; }
     if (key && results[key]?.mine===value) return;
+    clearTimeout(retry);
     busy = refresh.disabled = true;
     last = Date.now();
     status.textContent = key ? 'Сохраняем голос…' : 'Обновляем…';
@@ -112,11 +120,16 @@ function sharedVoting(games, content, resort) {
       if (!scores || (key && !scores[key])) throw Error();
       const changed = games.some(g=>average(results['game:'+g.id])!==average(scores['game:'+g.id]));
       results = scores;
+      waiting = missingTargets();
+      if (!waiting) retries = 0;
+      else if (retries++ < 3) retry = setTimeout(()=>sync(), 8000);
       errors.clear();
       if (changed) resort();
       status.textContent = key ? (value ? 'Голос учтён' : 'Голос снят') : 'Обновлено в '+new Date().toLocaleTimeString('ru-RU');
     } catch (e) {
+      waiting = false;
       status.textContent = e.message==='429' ? 'Подождите пару секунд и повторите.' : 'Нет связи с голосованием. Обновите голоса.';
+      if (e.message==='400') status.textContent = 'Запись обновляется. Повторите через несколько секунд.';
       if (key) errors.set(key,status.textContent);
     } finally {
       busy = refresh.disabled = false;
@@ -128,5 +141,5 @@ function sharedVoting(games, content, resort) {
   window.addEventListener('online',()=>sync());
   document.addEventListener('visibilitychange',()=>{if (!document.hidden && Date.now()-last>15000) sync();});
   setInterval(()=>{if (!document.hidden && Date.now()-last>25000) sync();},30000);
-  return {widget,sync,updateGames(next){ games=next; sync(); },average:g=>average(results['game:'+g.id])};
+  return {widget,sync,updateGames(next){ games=next; retries=0; sync(); },average:g=>average(results['game:'+g.id])};
 }

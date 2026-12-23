@@ -36,6 +36,11 @@ function isRestrictedGame(game) {
   return /nsfw|18\s*\+/i.test(game.genre);
 }
 
+// Один URL для браузера и сервера голосования в пределах короткого интервала.
+function publicDataURL(file) {
+  return file+'?rev='+Math.floor(Date.now()/15000);
+}
+
 function setupInbox(catalog, content, load, save, preview=false, refreshCatalog, openGame) {
   const byId = id => document.getElementById(id);
   const toggle = byId('mail-toggle');
@@ -119,11 +124,11 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
     lastCheck = Date.now();
     try {
       const [games,data] = await Promise.all(['catalog.json','content.json'].map(async file => {
-        const response = await fetch(file,{cache:'no-cache',signal:AbortSignal.timeout?.(12000)});
+        const response = await fetch(publicDataURL(file),{cache:'no-cache',signal:AbortSignal.timeout?.(12000)});
         if (!response.ok) throw Error(file);
         return response.json();
       }));
-      refreshCatalog(games);
+      refreshCatalog(games,data);
       update(games,data,false);
     } catch { /* При обрыве связи сохраняем список до следующей проверки. */ }
     finally { checking = false; }

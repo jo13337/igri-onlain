@@ -13,7 +13,7 @@ function previewData() {
 }
 async function start() {
   const [catalog, content] = isPreview ? await previewData() : await Promise.all(['catalog.json','content.json'].map(async path => {
-    const response = await fetch(path, {cache:'no-cache'});
+    const response = await fetch(publicDataURL(path), {cache:'no-cache'});
     if (!response.ok) throw Error(path);
     return response.json();
   }));
@@ -70,40 +70,45 @@ async function start() {
   formatted($('ticker-text'),content.ticker);
   $('ticker-text').parentElement.hidden = !content.ticker;
   const news = $('news');
-  const newsAvailable = SHOW.news && content.news.length > 0;
-  news.hidden = !newsAvailable;
-  $('news-link').hidden = !newsAvailable;
-  news.open = location.hash === '#news' || SETTINGS.newsOpen;
-  $('news-link').onclick = () => { news.open = true; };
+  let newsAvailable;
+  function renderNews() {
+    newsAvailable = SHOW.news && content.news.length > 0;
+    news.hidden = !newsAvailable;
+    $('news-link').hidden = !newsAvailable;
+    if (!$('news-list').children.length) news.open = location.hash === '#news' || SETTINGS.newsOpen;
+    $('news-list').replaceChildren();
+    $('news-link').onclick = () => { news.open = true; };
 
-  function articleDate(article) {
-    const match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(article.date);
-    if (match) return Date.UTC(+match[3],+match[2]-1,+match[1]);
-    return Date.parse(article.date) || 0;
-  }
-  const articles = [...content.news].sort((a,b)=>articleDate(b)-articleDate(a));
-  for (const article of articles) {
-    const id = article.id;
-    const row = el('details','bulletin');
-    row.open = article === articles[0];
-    const summary = el('summary');
-    summary.append(el('time','',article.date+' » '));
-    const title = el('span');
-    formatted(title,article.title || 'Новость');
-    summary.append(title);
-    const body = el('div','story');
-    formatted(body,article.text);
-    row.append(summary,body);
-    if (article.image) {
-      const image = new Image();
-      image.loading = 'lazy';
-      image.alt = article.alt || article.title || 'Иллюстрация к новости';
-      image.src = article.image;
-      row.append(image);
+    function articleDate(article) {
+      const match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(article.date);
+      if (match) return Date.UTC(+match[3],+match[2]-1,+match[1]);
+      return Date.parse(article.date) || 0;
     }
-    row.append(voting.widget('news:'+id));
-    $('news-list').append(row);
+    const articles = [...content.news].sort((a,b)=>articleDate(b)-articleDate(a));
+    for (const article of articles) {
+      const id = article.id;
+      const row = el('details','bulletin');
+      row.open = article === articles[0];
+      const summary = el('summary');
+      summary.append(el('time','',article.date+' » '));
+      const title = el('span');
+      formatted(title,article.title || 'Новость');
+      summary.append(title);
+      const body = el('div','story');
+      formatted(body,article.text);
+      row.append(summary,body);
+      if (article.image) {
+        const image = new Image();
+        image.loading = 'lazy';
+        image.alt = article.alt || article.title || 'Иллюстрация к новости';
+        image.src = article.image;
+        row.append(image);
+      }
+      row.append(voting.widget('news:'+id));
+      $('news-list').append(row);
+    }
   }
+  renderNews();
 
   $('online').textContent = '1';
   const visits = load('io_visits',0)+1;
@@ -196,9 +201,26 @@ window.addEventListener('storage', event => {
   renderAll();
 });
 
-function refreshCatalog(next) {
+function refreshCatalog(next,data) {
   const json = JSON.stringify(next);
-  if (catalogJSON===json) return;
+  const newsChanged = JSON.stringify(data.news)!==JSON.stringify(content.news);
+  const pollChanged = JSON.stringify(data.poll)!==JSON.stringify(content.poll);
+  const dailyChanged = content.daily!==data.daily;
+  content.daily = data.daily;
+  if (newsChanged) {
+    content.news = data.news;
+    renderNews();
+    refreshMenu();
+  }
+  if (pollChanged) {
+    content.poll = data.poll;
+    $('poll').replaceChildren(voting.widget('poll'));
+  }
+  if (catalogJSON===json) {
+    if (dailyChanged) renderGotd();
+    if (newsChanged || pollChanged) voting.updateGames(next);
+    return;
+  }
   const previous = new Map(GAMES.map(g=>[g.id,g]));
   restricted = next.filter(isRestrictedGame).map(makeCard);
   if (currentGame && !next.some(g=>g.id===currentGame.id && isRestrictedGame(g)===isRestrictedGame(currentGame))) closePlayer();
@@ -614,11 +636,14 @@ items.forEach(function (m, i) {
   $("menu").appendChild(a);
 });
 }
-renderMenu((design.menu || MENU).filter(item => {
-  if (item.href === '#news') return newsAvailable;
-  if (item.href === '#top10') return SHOW.top10 && content.headings.top10;
-  return safeLink(item.href);
-}));
+function refreshMenu() {
+  renderMenu((design.menu || MENU).filter(item => {
+    if (item.href === '#news') return newsAvailable;
+    if (item.href === '#top10') return SHOW.top10 && content.headings.top10;
+    return safeLink(item.href);
+  }));
+}
+refreshMenu();
 $("btn-new").onclick = function () { state.onlyNew = !state.onlyNew; state.page = 1; renderList(); };
 $("btn-view").onclick = function () { state.view = state.view === "grid" ? "list" : "grid"; savePref("view", state.view); renderList(); };
 $("btn-reset").onclick = function () {

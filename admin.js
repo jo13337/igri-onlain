@@ -332,7 +332,9 @@ async function submitChanges(event,saveChanges) {
   try {
     await saveChanges();
     schedulePreview();
-    notice('Сохранено. После публикации сайта голосования обновятся автоматически.');
+    const votingChanged = saveChanges===publish || (saveChanges===saveContent && ['news','poll'].includes(field('area').value));
+    notice(votingChanged ? 'Сохранено. Голосование подключится автоматически после публикации на GitHub Pages.' :
+      'Сохранено. Изменения появятся после публикации на GitHub Pages.');
   } catch (error) { notice(error.message); }
   finally { form.inert = false; window.scrollTo(0,0); }
 };
@@ -421,7 +423,10 @@ function article(item) {
 }
 async function readArticles(tree,pendingImages) {
   const articles = [];
+  const ids = new Set();
   for (const row of field('news').children) {
+    if (!row.dataset.id || ids.has(row.dataset.id)) row.dataset.id = crypto.randomUUID();
+    ids.add(row.dataset.id);
     const item = {
       id:row.dataset.id, title:row.querySelector('.story-title').value.trim(),
       date:row.querySelector('.story-date').value.trim(), text:row.querySelector('textarea').value.trim(),
@@ -581,7 +586,7 @@ field('ad-editor').addEventListener('invalid',event=>{
 },true);
 function dailyOptions(value) {
   field('daily').replaceChildren(new Option('🎲 Случайная каждый день',''),...games.filter(g=>!isRestrictedGame(g)).map(g=>new Option(g.title,g.id)));
-  field('daily').value = games.some(g=>g.id===value) ? value : '';
+  field('daily').value = games.some(g=>g.id===value && !isRestrictedGame(g)) ? value : '';
 }
 async function setupContent() {
   content = await readJSON('content.json');
