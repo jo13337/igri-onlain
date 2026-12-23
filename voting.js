@@ -1,7 +1,8 @@
 'use strict';
 
 function sharedVoting(games, content, resort) {
-  const endpoint = '';
+  const project = document.querySelector('meta[name="vote-project"]')?.content;
+  const endpoint = /^[a-z0-9]{20}$/.test(project || '') ? 'https://'+project+'.supabase.co/functions/v1/votes' : '';
   const status = document.getElementById('vote-status');
   const refresh = document.getElementById('refresh-votes');
   let results = {}, busy = false, queued = false, last = 0;
@@ -104,7 +105,7 @@ function sharedVoting(games, content, resort) {
     status.textContent = key ? 'Сохраняем голос…' : 'Обновляем…';
     document.querySelectorAll('button.vote-link').forEach(b=>b.disabled=true);
     try {
-      const response = await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'origin',
+      const response = await fetch(endpoint,{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'origin',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value}),signal:AbortSignal.timeout(12000)});
       if (!response.ok) throw Error(String(response.status));
       const {scores} = await response.json();
