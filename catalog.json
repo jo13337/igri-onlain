@@ -79,7 +79,7 @@
         "file": "games/counter_strike_2/v1/index.html"
       }
     ],
-    "isNew": false,
+    "isNew": true,
     "folder": "counter_strike_2",
     "defaultFile": "games/counter_strike_2/v1/index.html",
     "cover": "games/counter_strike_2/v1/cover.jpg",
