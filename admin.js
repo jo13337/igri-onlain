@@ -55,6 +55,12 @@ function loadVersion() {
   field('caption').defaultValue = field('caption').value = version?.caption || '';
   field('version-path').textContent = version?.file || 'Новая версия получит отдельную папку в games/.';
   clearFiles();
+  field('by-link').defaultChecked = field('by-link').checked = !!version?.link;
+  for (const key of ['site','url']) {
+    const input = field('link-'+key);
+    input.defaultValue = input.value = version?.link?.[key] || '';
+  }
+  showGameSource();
   refreshPrimary();
 }
 function loadGame() {
@@ -84,7 +90,7 @@ function hasEdits(ids) {
 function changeSelection(event) {
   const select = event.target;
   const switchingGame = select.id === 'game';
-  const inputs = ['name','caption','html','folder'];
+  const inputs = ['name','caption','html','folder','by-link','link-site','link-url'];
   if (switchingGame || field('primary').value==='new') inputs.push('primary');
   if (switchingGame) inputs.push('title','description','genre','cover','isNew','gameMessage','notifyGame','removeAlert');
   if (hasEdits(inputs) && !confirm('Отменить несохранённые изменения и переключиться?')) {
@@ -166,6 +172,40 @@ async function upload(file, path, resource=false) {
   return {...entry,sha:blob.sha};
 }
 
+function showGameSource() {
+  const linked = field('by-link').checked;
+  field('link-source').hidden = !linked;
+  field('file-source').hidden = linked;
+  field('link-url').required = linked;
+}
+field('by-link').onchange = showGameSource;
+
+function gameLink() {
+  let url = field('link-url').value.trim();
+  if (/^<iframe\b/i.test(url)) {
+    const template = document.createElement('template');
+    template.innerHTML = url;
+    url = template.content.firstElementChild?.getAttribute('src')?.trim() || '';
+  }
+  if (url.startsWith('//')) url = 'https:' + url;
+  if (!/^https?:\/\//i.test(url) || !safeLink(url)) {
+    gamePage('files');
+    field('link-url').focus();
+    throw Error('Введите ссылку http:// или https:// либо iframe с таким адресом.');
+  }
+  return {site:field('link-site').value.trim(),url:new URL(url).href};
+}
+
+function buildGamePage(title,{site,url}) {
+  const escape = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const values = {
+    __TITLE__:escape(title),
+    __BUTTON__:site ? 'Играть на '+escape(site) : 'Играть',
+    __URL__:JSON.stringify(url).replaceAll('<','\\u003c')
+  };
+  return gameTemplate.replace(/__TITLE__|__BUTTON__|__URL__/g,key=>values[key]);
+}
+
 function clearFiles() {
   field('html').value = '';
   field('folder').value = '';
@@ -230,8 +270,13 @@ function folderName(text) {
   return text.normalize('NFC').replace(/[^\p{L}\p{N}._-]+/gu,'_').replace(/^[._-]+|[._-]+$/g,'').slice(0,80);
 }
 async function uploadGame(tree,version,game,all) {
-  const files = gameFiles();
-  if (!files.length) {
+  const link = field('by-link').checked ? gameLink() : null;
+  const files = link ? [] : gameFiles();
+  if (!link && !files.length) {
+    if (version.link) {
+      gamePage('files');
+      throw Error('Выберите файлы для замены ссылки или включите «Игра по ссылке».');
+    }
     if (!version.file) { gamePage('files'); throw Error('Для новой версии выберите HTML или папку с игрой.'); }
     return;
   }
@@ -247,6 +292,13 @@ async function uploadGame(tree,version,game,all) {
   if (game.versions.some(other=>other!==version && other.file.toLowerCase().startsWith(address.toLowerCase()))) {
     throw Error('Такая папка уже занята. Измените название версии.');
   }
+  if (link) {
+    version.link = link;
+    version.file = address+'index.html';
+    tree.push({path:base+'/index.html',mode:'100644',type:'blob',content:buildGamePage(game.title,link)});
+    return;
+  }
+  delete version.link;
   if (field('html').files.length) {
     version.file = address+'index.html';
     tree.push(await upload(files[0].file,base+'/index.html',true));

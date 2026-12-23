@@ -350,7 +350,10 @@ document.addEventListener("keydown", function (e) {
 });
 $("player-new").onclick = function (e) {
   e.preventDefault();
-  window.open(currentFile, "_blank", "noopener");
+  const link = currentGame?.versions.find(v=>v.file===currentFile)?.link;
+  const external = link && /^https?:\/\//i.test(link.url) && safeLink(link.url);
+  window.open(external ? link.url : currentFile, "_blank", "noopener");
+  if (external) closePlayer();
 };
 function playerFavLabel() {
   $("player-fav").textContent = currentGame && favs.indexOf(currentGame.id) >= 0 ? "★ В избранном" : "☆ В избранное";

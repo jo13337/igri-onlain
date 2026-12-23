@@ -111,7 +111,14 @@
 <label>Название версии<input id="name" required maxlength="50" placeholder="v1, 0.2, online или offline"></label>
 <label>Подпись версии<input id="caption" maxlength="80" placeholder="Например, Классическая версия"></label>
 <small id="version-path"></small>
-<fieldset><legend>Файлы версии</legend>
+<label><input id="by-link" type="checkbox"> Игра по ссылке</label>
+<fieldset id="link-source" hidden><legend>Внешняя игра</legend>
+<small>Название берётся из карточки игры.</small>
+<label>Сайт<input id="link-site" maxlength="100" placeholder="Например, itch.io"></label>
+<label>Ссылка<input id="link-url" placeholder="https://… или код iframe"></label>
+<small>Кнопка «Играть» откроет игру внутри страницы. Если сайт запрещает встраивание, используйте «В новом окне».</small>
+</fieldset>
+<fieldset id="file-source"><legend>Файлы версии</legend>
 <label>Один HTML<input id="html" type="file" accept=".html,.htm"></label>
 <label>Или папка игры с ресурсами<input id="folder" type="file" webkitdirectory multiple></label>
 <label id="entry-label" hidden>Стартовая страница<select id="entry"></select></label>
@@ -129,4 +136,4 @@
 </section>
 <label><input id="notifyGame" type="checkbox" checked> Сообщить игрокам об обновлении</label>
 <button class="primary">Опубликовать игру</button> <button type="button" id="next-files">Далее → Версия</button></form>
-</main><script src="config.js?v=115"></script><script src="portal.js?v=115"></script><script src="admin.js?v=115"></script><script src="manage.js?v=115"></script></html>
+</main><script src="config.js?v=115"></script><script src="portal.js?v=115"></script><script src="game-template.js?v=1"></script><script src="admin.js?v=116"></script><script src="manage.js?v=115"></script></html>
