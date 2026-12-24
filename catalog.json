@@ -171,7 +171,7 @@
     "id": "bdac5339-9c8d-46a4-ac0a-f3f4017c4acb",
     "versions": [
       {
-        "name": "v0.46.0",
+        "name": "latest",
         "caption": "",
         "link": {
           "site": "itch.io",
@@ -194,7 +194,8 @@
       "id": "ae002878-7de8-433b-a1b4-c67432195031",
       "at": "2026-12-24T04:58:10.327Z",
       "text": "Новая игра! World Tamer — v0.46.0",
-      "versionFile": "games/World_Tamer/v0.46.0/index.html"
+      "versionFile": "games/World_Tamer/v0.46.0/index.html",
+      "adult": true
     }
   }
 ]
