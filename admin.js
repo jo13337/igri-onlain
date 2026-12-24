@@ -64,9 +64,25 @@ function loadVersion() {
   showGameSource();
   refreshPrimary();
 }
+const deviceInputs = Object.entries(deviceNames).map(([key,name]) => {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.id = 'device-'+key;
+  input.value = key;
+  label.append(input,' '+name);
+  field('game-devices').append(label);
+  return input;
+});
+const deviceIds = deviceInputs.map(input=>input.id);
+function selectedDevices() {
+  return deviceInputs.filter(input=>input.checked).map(input=>input.value);
+}
 function loadGame() {
   selectedGame = field('game').value;
   gameNotice(current());
+  const devices = gameDevices(current());
+  for (const input of deviceInputs) input.defaultChecked = input.checked = devices.includes(input.value);
   const game = current();
   for (const key of ['title','description','genre']) {
     field(key).defaultValue = field(key).value = game?.[key] || '';
@@ -93,7 +109,7 @@ function changeSelection(event) {
   const switchingGame = select.id === 'game';
   const inputs = ['name','caption','html','folder','by-link','link-site','link-url','link-window'];
   if (switchingGame || field('primary').value==='new') inputs.push('primary');
-  if (switchingGame) inputs.push('title','description','genre','cover','isNew','gameMessage','notifyGame','removeAlert');
+  if (switchingGame) inputs.push('title','description','genre',...deviceIds,'cover','isNew','gameMessage','notifyGame','removeAlert');
   if (hasEdits(inputs) && !confirm('Отменить несохранённые изменения и переключиться?')) {
     select.value = switchingGame ? selectedGame : selectedVersion;
     return;
@@ -332,7 +348,12 @@ async function publish() {
       throw Error('Сначала опубликуйте изменения во «Входящих» или отключите отправку и удаление сообщения об игре.');
     }
   }
+  if (!selectedDevices().length) {
+    gamePage('card');
+    throw Error('Выберите хотя бы одно устройство для игры.');
+  }
   if (isNewGame) next.push(game);
+  game.devices = selectedDevices();
   game.isNew = field('isNew').checked;
   for (const key of ['title','genre','description']) {
     game[key] = field(key).value.trim();
@@ -1022,6 +1043,7 @@ function previewCatalog() {
   const game = catalog[selectedGame] || {id:'draft',versions:[]};
   if (!catalog.includes(game)) catalog.push(game);
   for (const key of ['title','genre','description']) game[key] = field(key).value.trim() || '…';
+  game.devices = selectedDevices();
   game.isNew = field('isNew').checked;
   const localCover = field('cover').files[0] || uploadedImages.get(game.cover);
   if (localCover) game.cover = previewURL(localCover);
@@ -1030,7 +1052,7 @@ function previewCatalog() {
   version.name = field('name').value || '…';
   version.caption = field('caption').value;
   const announced = applyDefault(game,version);
-  if (!current() || selectedVersion==='new' || hasEdits(['name','caption','html','folder','primary','title','description','genre','cover','isNew','gameMessage','notifyGame','removeAlert'])) {
+  if (!current() || selectedVersion==='new' || hasEdits(['name','caption','html','folder','primary','title','description','genre',...deviceIds,'cover','isNew','gameMessage','notifyGame','removeAlert'])) {
     applyGameAlert(game,announced,!current());
   }
   return catalog;

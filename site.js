@@ -182,6 +182,9 @@ function applyQuiet() {
 }
 $('quiet').onclick = () => { savePref('quiet',!prefs.quiet); applyQuiet(); };
 applyQuiet();
+const devicePicker = $('device');
+for (const [key,name] of Object.entries(deviceNames)) devicePicker.add(new Option(name,key));
+devicePicker.onchange = () => { state.page = 1; renderList(); };
 var state = {
   cat: "Все", q: "", page: 1, onlyNew: false,
   sort: prefs.sort || SETTINGS.defaultSort,
@@ -392,7 +395,9 @@ $("player-full").onclick = async function () {
 };
 function playRandom(e) {
   if (e) e.preventDefault();
-  if (GAMES.length) play(GAMES[rnd(GAMES.length)]);
+  const pool = devicePicker.value ? filtered() : GAMES;
+  if (pool.length) play(pool[rnd(pool.length)]);
+  else alert('По выбранным фильтрам игр нет.');
 }
 $("btn-random2").onclick = playRandom;
 
@@ -417,6 +422,9 @@ function card(g) {
   if (g.isNew) title.appendChild(el("span", "new-tag", "NEW!"));
   info.appendChild(title);
   info.appendChild(el("div", "cat", "[" + g.cat + "]  Запусков: " + (plays[g.id] || 0)));
+  const tags = el('div','device-tags');
+  for (const key of gameDevices(g)) tags.appendChild(el('span','device-'+key,deviceNames[key]));
+  info.appendChild(tags);
   if (g.desc) info.appendChild(el("div", "desc", g.desc));
 
   info.appendChild(voting.widget('game:'+g.id));
@@ -474,12 +482,14 @@ function filtered() {
   var list = (state.cat===adult ? restricted : GAMES).filter(function (g) {
     if (state.cat === "Избранное") { if (favs.indexOf(g.id) < 0) return false; }
     else if (state.cat !== adult && state.cat !== "Все" && g.cat !== state.cat) return false;
+    if (devicePicker.value && !gameDevices(g).includes(devicePicker.value)) return false;
     if (state.onlyNew && !g.isNew) return false;
     if (q && (g.title + " " + g.desc + " " + g.cat).toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
   list.sort(function (a, b) {
     switch (state.sort) {
+      case "devices": return gameDevices(b).length - gameDevices(a).length || a.title.localeCompare(b.title,'ru');
       case "old":  return a._i - b._i;
       case "az":   return a.title.localeCompare(b.title, "ru");
       case "pop":  return (plays[b.id] || 0) - (plays[a.id] || 0);
@@ -645,7 +655,7 @@ function renderAll() { renderCats(); renderList(); renderGotd(); renderTop(); re
 /* ---------- поиск / сортировка ---------- */
 $("search").oninput = function () { state.q = this.value; state.page = 1; renderList(); };
 $("sort").onchange = function () { state.sort = this.value; savePref("sort", state.sort); state.page = 1; renderList(); };
-function goHome() { state.onlyNew = false; state.cat = "Все"; state.q = ""; $("search").value = ""; state.page = 1; renderAll(); }
+function goHome() { devicePicker.value = ""; state.onlyNew = false; state.cat = "Все"; state.q = ""; $("search").value = ""; state.page = 1; renderAll(); }
 function renderMenu(items) {
 $("menu").replaceChildren();
 items.forEach(function (m, i) {

@@ -541,3 +541,10 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 .vote-stars .lit { color:#a55000; background:#ffed9a }
 .vote-stars .vote-link[aria-pressed=true] { background:#fc0; color:#5c2000 }
 [data-ballot] small { display:block; color:#aa3000 }
+
+/* Устройства в каталоге и карточке редактора */
+.device-tags {display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
+.device-tags span {padding:2px 6px;font:bold 11px Tahoma,Arial,sans-serif;border:1px solid #7897bb;background:#e7f2ff;color:#123a7a}
+.device-tags .device-phone {background:#e5f9dc;border-color:#71a763;color:#205519}
+.device-tags .device-vr {background:#f3e5ff;border-color:#ad82cb;color:#602584}
+#game-devices label {display:inline-block;margin:4px 14px 4px 0}

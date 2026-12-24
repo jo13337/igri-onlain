@@ -1,5 +1,10 @@
 'use strict';
 
+const deviceNames = {pc:'Компьютер', phone:'Телефон', vr:'VR-шлем'};
+function gameDevices(game) {
+  return Object.keys(deviceNames).filter(key => (game?.devices || ['pc']).includes(key));
+}
+
 // Весь пользовательский текст попадает в DOM через текстовые узлы.
 function formatted(node, value) {
   node.replaceChildren();
