@@ -194,7 +194,10 @@ const onPhone = navigator.userAgentData?.mobile ||
 const onHeadset = /OculusBrowser|Oculus Quest|Meta Quest|Quest [23]|PicoBrowser|PICO[ _-]?(?:Neo|[34])|VIVE (?:Focus|Flow|Browser)|Wolvic|Firefox Reality|SamsungBrowserVR|Android XR|VisionOS/i.test(navigator.userAgent) ||
   (await formFactors)?.includes('XR');
 const detectedDevice = onHeadset ? 'vr' : onPhone ? 'phone' : 'pc';
-let automaticDevice = true;
+const savedDevice = isPreview ? 'auto' : load('io_device','auto');
+let automaticDevice = savedDevice !== '' && !Object.hasOwn(deviceNames,savedDevice);
+if (!automaticDevice) devicePicker.value = savedDevice;
+let rememberAdult = !isPreview && load('io_adult',false);
 function applyDeviceDefault(pool) {
   if (!automaticDevice) return;
   devicePicker.value = pool.some(game => gameDevices(game).includes(detectedDevice)) ? detectedDevice : '';
@@ -203,7 +206,12 @@ applyDeviceDefault(GAMES);
 function matchesDevice(game) {
   return !devicePicker.value || gameDevices(game).includes(devicePicker.value);
 }
-devicePicker.onchange = () => { automaticDevice = false; state.page = 1; renderList(); renderGotd(); renderTop(); };
+devicePicker.onchange = () => {
+  automaticDevice = false;
+  save('io_device',devicePicker.value);
+  state.page = 1;
+  renderList(); renderGotd(); renderTop();
+};
 var state = {
   cat: "Все", q: "", page: 1, onlyNew: false,
   sort: prefs.sort || SETTINGS.defaultSort,
@@ -216,6 +224,7 @@ function savedFavorites() {
 }
 var favs = savedFavorites();
 window.addEventListener('storage', event => {
+  if (!isPreview && (!event.key || event.key==='io_adult') && !load('io_adult',false)) hideAdult();
   if (event.key && !['io_favs','io_plays'].includes(event.key)) return;
   favs = savedFavorites();
   plays = load('io_plays',{});
@@ -254,7 +263,6 @@ function refreshCatalog(next,data) {
     return card;
   });
   catalogJSON = json;
-  $('total-games').textContent = GAMES.length;
   const validCategory = state.cat===adult ? restricted.length :
     ['Все','Избранное'].includes(state.cat) || GAMES.some(g=>g.cat===state.cat);
   if (!validCategory) state.cat='Все';
@@ -268,7 +276,6 @@ function refreshCatalog(next,data) {
   voting.updateGames(next);
   renderAll();
 }
-$("total-games").textContent = GAMES.length;
 
 function avgRating(g) { return voting.average(g); }
 function getGame(id) { for (var i = 0; i < GAMES.length; i++) if (GAMES[i].id === id) return GAMES[i]; }
@@ -338,7 +345,7 @@ function openGameWindow(url) {
 function play(g, inline=false) {
   if (!g || g.file === "about:blank") return;
   $("popup-bg").style.display = "none";
-  if (isRestrictedGame(g) && state.cat!==adult) return;
+  if (isRestrictedGame(g) && !rememberAdult && state.cat!==adult) return;
   if (g.detailsOnly) { location.href = g.details; return; }
   if (!isRestrictedGame(g)) {
     savePref("lastGame", g.id);
@@ -415,7 +422,7 @@ $("player-full").onclick = async function () {
 };
 function playRandom(e) {
   if (e) e.preventDefault();
-  const pool = devicePicker.value ? filtered() : GAMES;
+  const pool = devicePicker.value ? filtered().filter(game=>!isRestrictedGame(game) || state.cat===adult) : GAMES;
   if (pool.length) play(pool[rnd(pool.length)]);
   else alert('По выбранным фильтрам игр нет.');
 }
@@ -499,7 +506,8 @@ function card(g) {
 /* ---------- список игр ---------- */
 function filtered() {
   var q = state.q.trim().toLowerCase();
-  var list = (state.cat===adult ? restricted : GAMES).filter(function (g) {
+  const pool = state.cat===adult ? restricted : rememberAdult && state.cat==='Все' ? GAMES.concat(restricted) : GAMES;
+  var list = pool.filter(function (g) {
     if (state.cat === "Избранное") { if (favs.indexOf(g.id) < 0) return false; }
     else if (state.cat !== adult && state.cat !== "Все" && g.cat !== state.cat) return false;
     if (!matchesDevice(g)) return false;
@@ -557,19 +565,24 @@ function renderList() {
 function renderCats() {
   var tabs = $("tabs"), side = $("catlist");
   tabs.innerHTML = ""; side.innerHTML = "";
+  const total = GAMES.length + (rememberAdult ? restricted.length : 0);
+  $('total-games').textContent = total;
   $('adult-toggle').hidden = !restricted.length;
-  $('adult-toggle').textContent = state.cat===adult ? '🔒 Выйти из 18+' : '🔒 18+ NSFW';
+  $('adult-toggle').textContent = rememberAdult ? '🔒 Скрыть 18+' : state.cat===adult ? '🔒 Выйти из 18+' : '🔒 18+ NSFW';
   var names = ["Все"].concat(Array.from(new Set(GAMES.map(g=>g.cat)))).concat(["Избранное"]);
+  if (rememberAdult && restricted.length) names.splice(-1,0,adult);
   names.forEach(function (name) {
-    var count = name === "Все" ? GAMES.length :
+    var count = name === adult ? restricted.length :
+      name === "Все" ? total :
       name === "Избранное" ? favs.filter(getGame).length :
       GAMES.filter(function (g) { return g.cat === name; }).length;
-    var t = el("a", "tab" + (state.cat === name ? " on" : ""), name + " (" + count + ")");
+    const label = (name===adult ? '18+ NSFW' : name) + " (" + count + ")";
+    var t = el("a", "tab" + (state.cat === name ? " on" : ""), label);
     t.href = "#games";
     t.onclick = function (e) { e.preventDefault(); setCat(name); };
     tabs.appendChild(t);
     var li = el("li");
-    var a = el("a", "", "» " + name + " (" + count + ")");
+    var a = el("a", "", "» " + label);
     a.href = "#games";
     a.onclick = function (e) { e.preventDefault(); setCat(name); location.hash = "games"; };
     li.appendChild(a);
@@ -584,6 +597,7 @@ function challenge(id) {
   $('adult-task').textContent = x + (plus ? ' + ' : ' − ') + y + ' =';
   answer.value = '';
   if (!dialog.open) {
+    $('adult-confirm').checked = $('adult-remember').checked = false;
     $('adult-error').textContent = '';
     dialog.showModal();
   }
@@ -594,6 +608,15 @@ function challenge(id) {
       $('adult-error').textContent = 'Неверно. Попробуйте ещё раз.';
       return challenge(id);
     }
+    if ($('adult-remember').checked) {
+      save('io_adult',true);
+      rememberAdult = !isPreview && load('io_adult',false);
+      if (!rememberAdult) {
+        $('adult-remember').checked = false;
+        $('adult-error').textContent = 'Браузер не сохранил настройку. Вы можете войти без запоминания.';
+        return;
+      }
+    }
     dialog.close();
     state.q = $('search').value = '';
     state.onlyNew = false;
@@ -603,7 +626,17 @@ function challenge(id) {
   };
 }
 $('adult-cancel').onclick = ()=>dialog.close();
-$('adult-toggle').onclick = ()=>state.cat===adult ? goHome() : challenge();
+function hideAdult() {
+  rememberAdult = false;
+  if (currentGame && isRestrictedGame(currentGame)) closePlayer();
+  goHome();
+}
+$('adult-toggle').onclick = ()=>{
+  if (rememberAdult || state.cat===adult) {
+    save('io_adult',false);
+    hideAdult();
+  } else challenge();
+};
 function setCat(name) {
   state.cat = name;
   applyDeviceDefault(name===adult ? restricted : GAMES);
@@ -682,8 +715,6 @@ function renderAll() { renderCats(); renderList(); renderGotd(); renderTop(); re
 $("search").oninput = function () { state.q = this.value; state.page = 1; renderList(); };
 $("sort").onchange = function () { state.sort = this.value; savePref("sort", state.sort); state.page = 1; renderList(); };
 function goHome() {
-  automaticDevice = false;
-  devicePicker.value = "";
   state.onlyNew = false;
   state.q = $("search").value = "";
   setCat("Все");
@@ -712,6 +743,8 @@ refreshMenu();
 $("btn-new").onclick = function () { state.onlyNew = !state.onlyNew; state.page = 1; renderList(); };
 $("btn-view").onclick = function () { state.view = state.view === "grid" ? "list" : "grid"; savePref("view", state.view); renderList(); };
 $("btn-reset").onclick = function () {
+  automaticDevice = true;
+  save('io_device','auto');
   state.sort = SETTINGS.defaultSort; state.onlyNew = false;
   state.view = SETTINGS.defaultView;
   savePref("view",state.view);
@@ -895,7 +928,10 @@ if (isPreview) {
   if (g) play(g);
   else if (restricted.some(game=>game.id===id)) {
     history.replaceState(null,'',location.pathname + location.search);
-    challenge(id);
+    if (rememberAdult) {
+      setCat(adult);
+      play(restricted.find(game=>game.id===id));
+    } else challenge(id);
   }
 })();
 }

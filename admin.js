@@ -32,6 +32,8 @@ function refreshPrimary(choice=field('primary').value) {
   const list = (game?.versions || []).map((v,i)=>new Option(v.name,i));
   if (selectedVersion==='new') list.push(new Option('Новая версия','new'));
   const edited = list.find(option=>option.value===selectedVersion);
+  const swap = list.find(option=>option!==edited && option.text===field('name').value.trim());
+  if (swap && game?.versions[selectedVersion]) swap.text = game.versions[selectedVersion].name;
   if (edited) edited.text = field('name').value.trim() || 'Новая версия';
   picker.replaceChildren(...list);
   picker.value = list.some(o=>o.value===choice) ? choice : defaultIndex(game);
@@ -48,6 +50,7 @@ function loadVersion() {
   const game = current();
   selectedVersion = field('version').value;
   const version = game?.versions[selectedVersion];
+  field('rename-hint').hidden = !version;
   field('delete-game').hidden = !game;
   field('delete-version').hidden = !version || game.versions.length<2;
   field('only-version').hidden = !version || game.versions.length!==1;
@@ -361,8 +364,7 @@ async function publish() {
   }
   const version = game.versions[field('version').value] || {};
   const name = field('name').value.trim();
-  if (!name || game.versions.some(v => v !== version && v.name === name)) { gamePage('files'); throw Error('Укажите уникальное название версии.'); }
-  version.name = name;
+  renameVersion(game,version,name,true);
   version.caption = field('caption').value.trim();
   if (!game.versions.includes(version)) game.versions.push(version);
   const cover = field('cover').files[0];
@@ -1022,12 +1024,12 @@ field('addAlert').onclick = () => field('alerts').prepend(alertRow({text:''}));
 field('removeAlert').onchange = () => { if (field('removeAlert').checked) field('notifyGame').checked = false; };
 field('notifyGame').onchange = () => { if (field('notifyGame').checked) field('removeAlert').checked = false; };
 function gameNotice(game) {
-  field('notifyGame').checked = true;
+  field('notifyGame').checked = false;
   field('removeAlert').checked = false;
   field('removeAlertLabel').hidden = !game?.alert;
   field('lastAlert').textContent = game?.alert ? 'Предыдущее сообщение: '+game.alert.text : '';
   field('gameMessage').defaultValue = field('gameMessage').value = '';
-  field('notifyGame').defaultChecked = true;
+  field('notifyGame').defaultChecked = false;
   field('removeAlert').defaultChecked = false;
 }
 
@@ -1037,6 +1039,21 @@ let previewSlot, draft, previewTimer, generation = 0, scrollPosition = 0;
 function previewURL(file) {
   if (!previewFiles.has(file)) previewFiles.set(file,URL.createObjectURL(file));
   return previewFiles.get(file);
+}
+function renameVersion(game,version,name,publishing=false) {
+  const other = game.versions.find(v=>v!==version && v.name===name);
+  if (publishing && (!name || (other && !version.name))) {
+    gamePage('files');
+    throw Error('Укажите уникальное название версии.');
+  }
+  if (other && version.name) {
+    if (publishing && !confirm('Название «'+name+'» занято. Обменять названия «'+version.name+'» и «'+name+'»? Файлы останутся на месте.')) {
+      gamePage('files');
+      throw Error('Обмен названиями отменён. Изменения не опубликованы.');
+    }
+    other.name = version.name;
+  }
+  version.name = name;
 }
 function previewCatalog() {
   const catalog = structuredClone(games);
@@ -1049,7 +1066,7 @@ function previewCatalog() {
   if (localCover) game.cover = previewURL(localCover);
   const version = game.versions[selectedVersion] || {file:'about:blank'};
   if (!game.versions.includes(version)) game.versions.push(version);
-  version.name = field('name').value || '…';
+  renameVersion(game,version,field('name').value.trim() || '…');
   version.caption = field('caption').value;
   const announced = applyDefault(game,version);
   if (!current() || selectedVersion==='new' || hasEdits(['name','caption','html','folder','primary','title','description','genre',...deviceIds,'cover','isNew','gameMessage','notifyGame','removeAlert'])) {

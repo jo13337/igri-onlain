@@ -145,6 +145,9 @@
         <dialog id="adult-dialog" aria-labelledby="adult-title">
           <form id="adult-form">
             <b id="adult-title">Раздел 18+ · Решите пример</b>
+            <p><label><input type="checkbox" id="adult-confirm" required> Мне исполнилось 18 лет</label></p>
+            <p><label><input type="checkbox" id="adult-remember"> Запомнить на этом устройстве</label><br>
+            <small>Игры 18+ появятся в общем каталоге и жанрах для всех, кто пользуется этим браузером. Отключить можно кнопкой «Скрыть 18+».</small></p>
             <p><label><span id="adult-task"></span> <input id="adult-answer" type="number" min="0" max="10" required autofocus inputmode="numeric"></label></p>
             <p id="adult-error" role="alert"></p>
             <button class="btn" type="submit">Войти</button>
@@ -288,6 +291,6 @@
 <script src="portal.js?v=119"></script>
 <script src="voting.js?v=115"></script>
 <script src="seasons.js?v=115"></script>
-<script src="site.js?v=121"></script>
+<script src="site.js?v=122"></script>
 </body>
 </html>
