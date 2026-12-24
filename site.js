@@ -21,6 +21,7 @@ async function start() {
   }));
   const makeCard = (game,index) => ({
     ...game, file:game.versions.find(v=>v.file===game.defaultFile)?.file || game.versions[0].file, cat:game.genre,
+    plainTitle:plainText(game.title), plainDesc:plainText(game.description),
     desc:game.description, thumb:game.cover, _i:index
   });
   const adult = Symbol('18+');
@@ -56,7 +57,7 @@ async function start() {
     function fold(closed) {
       box.classList.toggle('folded',closed);
       collapse.textContent = closed ? '+' : '−';
-      collapse.title = (closed ? 'Развернуть ' : 'Свернуть ') + title;
+      collapse.title = (closed ? 'Развернуть ' : 'Свернуть ') + plainText(title);
       collapse.setAttribute('aria-expanded',String(!closed));
     }
     fold(!isPreview && load(storageKey,false));
@@ -103,7 +104,7 @@ async function start() {
       if (article.image) {
         const image = new Image();
         image.loading = 'lazy';
-        image.alt = article.alt || article.title || 'Иллюстрация к новости';
+        image.alt = article.alt || plainText(article.title) || 'Иллюстрация к новости';
         image.src = article.image;
         row.append(image);
       }
@@ -132,7 +133,7 @@ function save(key, val) { if (isPreview) return; try { localStorage.setItem(key,
 function el(tag, cls, text) {
   var e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
+  if (text != null) formatted(e,text);
   return e;
 }
 function rnd(n) { return Math.floor(Math.random() * n); }
@@ -309,7 +310,7 @@ function lastPlayed(g) {
   if (!g) return;
   $("again").hidden = false;
   formatted($('again'),'► '+SITE.again);
-  $('again').append(': '+g.title);
+  $('again').append(': ',formatted(el('span'),g.title));
   $("again").onclick = function () { play(g); };
 }
 lastPlayed(getGame(prefs.lastGame));
@@ -367,7 +368,7 @@ function play(g, inline=false) {
   currentFile = link?.url || g.file;
   currentGame = g;
   playerFavLabel();
-  $("player-title").textContent = g.title;
+  formatted($("player-title"),g.title);
   $("player-frame").src = currentFile;
   $("player-bg").style.display = "block";
   document.body.style.overflow = "hidden";
@@ -439,13 +440,13 @@ function card(g) {
   if (g.thumb) thumb.style.backgroundImage = 'url("' + new URL(g.thumb,document.baseURI).href + '")';
   else {
     var icons = {"Phantom_Fists_3D.html":"🥊", "jojo-chess.html":"♞", "night_guard.html":"🌙", "odyssey9.html":"🪐"};
-    thumb.textContent = icons[g.id] || g.title.charAt(0).toUpperCase();
+    thumb.textContent = icons[g.id] || g.plainTitle.charAt(0).toUpperCase();
     thumb.classList.add("sprite", "color" + g._i % 4);
   }
   thumb.onclick = function () { play(g); };
   thumb.setAttribute("role", "button");
   thumb.tabIndex = 0;
-  thumb.setAttribute("aria-label", "Играть: " + g.title);
+  thumb.setAttribute("aria-label", "Играть: " + g.plainTitle);
   thumb.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); play(g); } };
 
   var info = el("div", "ginfo");
@@ -478,11 +479,13 @@ function card(g) {
   select.setAttribute('aria-label','Версия игры');
   const primary = g.versions.find(v=>v.file===g.defaultFile) || g.versions[0];
   for (const version of g.versions) {
-    const label = [version.name,version.caption].filter(Boolean).join(' — ');
+    const label = [version.name,plainText(version.caption)].filter(Boolean).join(' — ');
     const marker = g.versions.length>1 && version===primary ? ' (по умолчанию)' : '';
     select.add(new Option(label+marker,version.file));
   }
   select.value = g.file;
+  const caption = g.versions.find(version=>version.file===g.file)?.caption;
+  if (caption && plainText(caption)!==caption) info.appendChild(el('div','desc',caption));
   select.onchange = () => { g.file = select.value; renderAll(); };
   btns.appendChild(select);
   btns.appendChild(pb);
@@ -516,14 +519,14 @@ function filtered() {
     else if (state.cat !== adult && state.cat !== "Все" && g.cat !== state.cat) return false;
     if (!matchesDevice(g)) return false;
     if (state.onlyNew && !g.isNew) return false;
-    if (q && (g.title + " " + g.desc + " " + g.cat).toLowerCase().indexOf(q) < 0) return false;
+    if (q && (g.plainTitle + " " + g.plainDesc + " " + g.cat).toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
   list.sort(function (a, b) {
     switch (state.sort) {
-      case "devices": return gameDevices(b).length - gameDevices(a).length || a.title.localeCompare(b.title,'ru');
+      case "devices": return gameDevices(b).length - gameDevices(a).length || a.plainTitle.localeCompare(b.plainTitle,'ru');
       case "old":  return a._i - b._i;
-      case "az":   return a.title.localeCompare(b.title, "ru");
+      case "az":   return a.plainTitle.localeCompare(b.plainTitle, "ru");
       case "pop":  return (plays[b.id] || 0) - (plays[a.id] || 0);
       case "rate": return avgRating(b) - avgRating(a);
       default:     return b._i - a._i;

@@ -644,3 +644,32 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
   .admin #ads .creative .remove {float:none}
   .admin .ad-tools button {flex:auto}
 }
+
+/* Оформление пользовательского текста */
+.game .desc,#mail-items a,.preview {white-space:pre-wrap;overflow-wrap:anywhere}
+.fmt-center,.fmt-right {display:block;white-space:pre-wrap}
+.fmt-center {text-align:center}
+.fmt-right {text-align:right}
+.fmt-large {font-size:1.22em}
+.fmt-red,.admin .tool-red {color:#b20d24}
+.fmt-blue,.admin .tool-blue {color:#003aa3}
+.fmt-green,.admin .tool-green {color:#09632c}
+.admin .format-field {min-width:0;margin:12px 0}
+.admin .format-field>label {margin:0}
+.admin .format-tools {display:flex;flex-wrap:wrap;gap:4px;padding:6px;background:#e7eef9;border:1px solid #90a6c3}
+.admin .format-field:not(.format-expanded):not(:focus-within) .format-tools {display:none}
+.admin .format-tools button {margin:0;min-width:30px;min-height:29px;padding:3px 7px;background:#f7faff;border:2px outset white;font:12px Tahoma,Arial}
+.admin .format-tools button:hover {background:#fff2bd}
+.admin .format-tools button:active {border-style:inset}
+.admin .format-tools .tool-b {font-weight:bold}
+.admin .format-tools .tool-i {font-style:italic}
+.admin .format-tools .tool-u {text-decoration:underline}
+.admin .format-tools .tool-s {text-decoration:line-through}
+.admin .format-tools .tool-mark {background:#fff17c}
+.admin .format-tools .tool-code {font-family:monospace}
+.admin .format-tools .tool-clear {margin-left:auto}
+.admin .format-field>small {color:#a00}
+.admin .format-field .preview {max-height:220px;overflow:auto}
+@media(max-width:560px){
+  .admin .format-tools button {min-width:36px;min-height:36px}
+}

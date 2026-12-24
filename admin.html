@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self'; frame-src 'self'; media-src 'self' blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <title>Управление играми • Igri Onlain</title>
-<link rel="stylesheet" href="style.css?v=125">
+<link rel="stylesheet" href="style.css?v=126">
 <main class="admin">
 <a href="./">← Igri Onlain</a>
 <h1>Igri Onlain :: Админка</h1>
@@ -34,7 +34,7 @@
 <form id="content" class="panel" hidden>
 <label id="area-label">Что редактировать?<select id="area"></select></label>
 <p id="drafts" hidden></p>
-<small id="format-help">**жирный** · #мигающий#</small>
+<small id="format-help">Выделите текст и выберите оформление под полем. Ctrl+B, Ctrl+I и Ctrl+U работают с клавиатуры.</small>
 <fieldset data-section="SITE" data-title="Название и тексты" hidden disabled>
 <label>Поле<select id="text-pick"></select></label><div id="texts"></div><div id="captions"></div>
 </fieldset>
@@ -123,7 +123,7 @@
 <small>Новый жанр появится после публикации игры. Для закрытого жанра добавьте «18+» в название.</small>
 <fieldset id="game-devices"><legend>На чём можно играть</legend></fieldset>
 <label><input id="isNew" type="checkbox"> Показывать значок NEW!</label>
-<label>Описание<textarea id="description" rows="3" maxlength="300" required></textarea></label>
+<label>Описание<textarea id="description" rows="5" maxlength="1200" required></textarea></label>
 <label>Заменить обложку<input id="cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <button type="button" class="danger" id="delete-game" hidden>Удалить игру целиком</button>
 </section>
@@ -159,4 +159,4 @@
 </section>
 <label><input id="notifyGame" type="checkbox"> Сообщить игрокам об обновлении</label>
 <div class="publish-actions"><button type="button" id="next-files">Далее → Версия</button><button class="primary">Опубликовать игру</button></div></form>
-</main><script src="config.js?v=115"></script><script src="portal.js?v=124"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=125"></script><script src="manage.js?v=124"></script><script src="game-draft.js?v=124"></script></html>
+</main><script src="config.js?v=115"></script><script src="portal.js?v=126"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=126"></script><script src="manage.js?v=124"></script><script src="game-draft.js?v=126"></script></html>

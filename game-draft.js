@@ -76,6 +76,7 @@ async function restoreGameDraft() {
       if (input.type==='checkbox') input.checked = draft.values[id];
       else input.value = draft.values[id] || '';
     }
+    for (const id of ['title','description','caption','gameMessage']) field(id).refreshFormat();
     genreOptions(draft.values.genre);
     if (draft.custom) { field('genre-list').value = ''; showGenre(draft.values.genre); }
     showGameSource();

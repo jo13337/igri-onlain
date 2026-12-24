@@ -5,28 +5,54 @@ function gameDevices(game) {
   return Object.keys(deviceNames).filter(key => (game?.devices || ['pc']).includes(key));
 }
 
-// Весь пользовательский текст попадает в DOM через текстовые узлы.
+// Только эти маркеры создают элементы. HTML пользователя остаётся текстом.
+const textFormats = [
+  ['Ж','Жирный','**','b'], ['К','Курсив','[i]','i'],
+  ['Ч','Подчёркивание','__','u'], ['З','Зачёркивание','~~','s'],
+  ['Маркер','Выделить цветом','==','mark'], ['Код','Моноширинный','`','code'],
+  ['А+','Крупный текст','[big]','span','large'], ['А−','Мелкий текст','[small]','small'],
+  ['Красный','Красный','[red]','span','red'], ['Синий','Синий','[blue]','span','blue'],
+  ['Зелёный','Зелёный','[green]','span','green'],
+  ['Центр','По центру','[center]','span','center'], ['Вправо','По правому краю','[right]','span','right'],
+  ['Мигать','Мигающий текст','#','span','blink']
+].map(([label,title,open,tag,style])=>({
+  label,title,open,tag,style,close:open.startsWith('[') ? '[/'+open.slice(1) : open
+}));
+const formatTokens = new Map();
+for (const format of textFormats) {
+  formatTokens.set(format.open,format);
+  formatTokens.set(format.close,format);
+}
+const tokenPattern = new RegExp([...formatTokens.keys()].map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
 function formatted(node, value) {
+  const text = String(value ?? '');
+  const stack = [{node}];
   node.replaceChildren();
-  function append(parent, text, marks) {
-    const [mark, ...rest] = marks;
-    if (!mark) { parent.append(text); return; }
-    const parts = text.split(mark);
-    if (parts.length % 2 === 0) {
-      const tail = parts.pop();
-      parts[parts.length-1] += mark + tail;
-    }
-    parts.forEach((part,index) => {
-      let child = parent;
-      if (index % 2) {
-        child = document.createElement(mark === '#' ? 'span' : 'b');
-        if (mark === '#') child.className = 'blink';
-        parent.append(child);
-      }
-      append(child,part,rest);
-    });
+  let start = 0;
+  for (const match of text.matchAll(tokenPattern)) {
+    const token = match[0], format = formatTokens.get(token);
+    const top = stack.at(-1);
+    if (top.format?.tag==='code' && token!=='`') continue;
+    if (match.index>start) top.node.append(text.slice(start,match.index));
+    start = match.index+token.length;
+    if (top.format===format && token===format.close) {
+      stack.pop();
+      stack.at(-1).node.append(top.node);
+    } else if (token===format.open && stack.length<20) {
+      const child = document.createElement(format.tag);
+      if (format.style) child.className = format.style==='blink' ? 'blink' : 'fmt-'+format.style;
+      stack.push({node:child,format});
+    } else top.node.append(token);
   }
-  append(node,String(value ?? ''),['**','#']);
+  stack.at(-1).node.append(text.slice(start));
+  while (stack.length>1) {
+    const pending = stack.pop();
+    stack.at(-1).node.append(pending.format.open,...pending.node.childNodes);
+  }
+  return node;
+}
+function plainText(value) {
+  return formatted(document.createDocumentFragment(),value).textContent;
 }
 function safeLink(url) {
   if (typeof url !== 'string' || !url.trim()) return false;
@@ -84,7 +110,7 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
       const row = document.createElement('div');
       const link = document.createElement('a');
       link.href = item.game ? './?update=' + encodeURIComponent(item.id) + '#play=' + encodeURIComponent(item.game) : './?update=' + encodeURIComponent(item.id);
-      link.textContent = (item.adult ? '🔞 ' : '') + item.text;
+      formatted(link,(item.adult ? '🔞 ' : '') + item.text);
       link.onclick = event => {
         event.preventDefault();
         if (preview) return;
@@ -102,7 +128,7 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
     const sent = load('io_notified',[]);
     if (sent.includes(item.id)) return;
     try {
-      const note = new Notification(SITE.title,{body:item.text,tag:'igri-'+item.id});
+      const note = new Notification(plainText(SITE.title),{body:plainText(item.text),tag:'igri-'+item.id});
       note.onclick = () => { window.focus(); openInbox(true); note.close(); };
       save('io_notified',[...sent,item.id].slice(-500));
     } catch {

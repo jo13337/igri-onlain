@@ -19,7 +19,7 @@ async function api(path, data, method = 'POST') {
 }
 function options(id, list, label, extra) {
   const select = field(id);
-  select.replaceChildren(...list.map((item,i) => new Option(item[label],i)),new Option(extra,'new'));
+  select.replaceChildren(...list.map((item,i) => new Option(label==='title' ? plainText(item[label]) : item[label],i)),new Option(extra,'new'));
 }
 function current() { return games[field('game').value]; }
 let selectedGame, selectedVersion;
@@ -56,6 +56,7 @@ function loadVersion() {
   field('only-version').hidden = !version || game.versions.length!==1;
   field('name').defaultValue = field('name').value = version?.name || '';
   field('caption').defaultValue = field('caption').value = version?.caption || '';
+  field('caption').refreshFormat?.();
   field('version-path').textContent = version?.file || 'Новая версия получит отдельную папку в games/.';
   clearFiles();
   field('by-link').defaultChecked = field('by-link').checked = !!version?.link;
@@ -138,6 +139,7 @@ function loadGame() {
     field(key).defaultValue = field(key).value = game?.[key] || '';
   }
   genreOptions(game?.genre || games[0]?.genre || '');
+  for (const id of ['title','description','gameMessage']) field(id).refreshFormat?.();
   field('genre').defaultValue = field('genre').value;
   field('cover').value = '';
   showCover();
@@ -306,6 +308,7 @@ function chooseFiles(event) {
     if (!current()) {
       const source = folder ? files[0].file.webkitRelativePath.split('/')[0] : files[0].file.name.replace(/\.html?$/i,'');
       if (!field('title').value.trim()) field('title').value = source.replaceAll('_',' ').slice(0,80);
+      field('title').refreshFormat();
       if (!field('name').value.trim()) field('name').value = 'v1';
       refreshPrimary();
     }
@@ -338,7 +341,7 @@ async function uploadGame(tree,version,game,all) {
     return;
   }
   if (!game.folder) {
-    const slug = folderName(game.title) || 'game';
+    const slug = folderName(plainText(game.title)) || 'game';
     game.folder = slug;
     for (let n=2;all.some(other=>other!==game && other.folder?.toLowerCase()===game.folder.toLowerCase());n++) game.folder = slug+'_'+n;
   }
@@ -352,7 +355,7 @@ async function uploadGame(tree,version,game,all) {
   if (link) {
     version.link = link;
     version.file = address+'index.html';
-    tree.push({path:base+'/index.html',mode:'100644',type:'blob',content:buildGamePage(game.title,link)});
+    tree.push({path:base+'/index.html',mode:'100644',type:'blob',content:buildGamePage(plainText(game.title),link)});
     return;
   }
   delete version.link;
@@ -823,7 +826,7 @@ field('ad-editor').addEventListener('invalid',event=>{
   box?.reveal();
 },true);
 function dailyOptions(value) {
-  field('daily').replaceChildren(new Option('🎲 Случайная каждый день',''),...games.filter(g=>!isRestrictedGame(g)).map(g=>new Option(g.title,g.id)));
+  field('daily').replaceChildren(new Option('🎲 Случайная каждый день',''),...games.filter(g=>!isRestrictedGame(g)).map(g=>new Option(plainText(g.title),g.id)));
   field('daily').value = games.some(g=>g.id===value && !isRestrictedGame(g)) ? value : '';
 }
 async function setupContent() {
@@ -841,10 +844,14 @@ async function setupContent() {
   fillDesign(content.design || {});
   field('links').replaceChildren(...(content.design?.menu || MENU).map(linkRow));
   renderInbox();
-  for (const id of ['ticker','weather','support']) previewText(field(id));
+  for (const id of ['ticker','weather','support','jokes','horoscopes','question','answers','thanks','title','description','caption','gameMessage']) previewText(field(id));
   field('news').replaceChildren(...content.news.map(article));
   field('headings').replaceChildren();
-  for(const [id,label] of Object.entries(labels)) control(field('headings'),label,content.headings[id]).id='heading-'+id;
+  for(const [id,label] of Object.entries(labels)) {
+    const input = control(field('headings'),label,content.headings[id]);
+    input.id='heading-'+id;
+    previewText(input);
+  }
   renderAds();
   setupSections();
 }
@@ -1068,13 +1075,94 @@ const choices = {
   defaultSort:{new:'Новые',old:'Старые',az:'По алфавиту',pop:'По запускам',rate:'По оценке'}
 };
 function previewText(input) {
+  if (input.refreshFormat) return;
+  const label = input.closest('label');
+  const group = document.createElement('div');
+  group.className = 'format-field';
+  label.before(group);
+  const tools = document.createElement('div');
+  tools.className = 'format-tools';
+  tools.setAttribute('role','group');
+  tools.setAttribute('aria-label','Оформление текста');
   const preview = document.createElement('div');
   preview.className = 'preview';
-  input.after(preview);
-  const update = () => {
+  const status = document.createElement('small');
+  status.setAttribute('role','status');
+  group.append(label,tools,status,preview);
+  const update = input.refreshFormat = () => {
+    status.textContent = '';
     preview.hidden = !input.value;
-    formatted(preview,input.value);
+    if (['jokes','horoscopes','answers'].includes(input.id)) {
+      preview.replaceChildren(...input.value.split('\n').map(line=>formatted(document.createElement('div'),line)));
+    } else formatted(preview,input.value);
   };
+  function apply(format) {
+    let from = input.selectionStart, to = input.selectionEnd;
+    const value = input.value;
+    const selected = value.slice(from,to);
+    let replacement, offset = 0, length;
+    if (!format) {
+      if (from===to) { from = 0; to = value.length; }
+      // После нажатия кнопки выделен сам текст, без окружающих маркеров.
+      while (from>0 && to<value.length) {
+        const outer = textFormats.find(({open,close})=>
+          value.endsWith(open,from) && value.startsWith(close,to));
+        if (!outer) break;
+        from -= outer.open.length;
+        to += outer.close.length;
+      }
+      replacement = plainText(value.slice(from,to));
+    } else {
+      const {open,close} = format;
+      if (value.slice(0,from).endsWith(open) && value.slice(to).startsWith(close)) {
+        from -= open.length;
+        to += close.length;
+        replacement = selected;
+      } else if (selected.startsWith(open) && selected.endsWith(close) && selected.length>=open.length+close.length) {
+        replacement = selected.slice(open.length,-close.length);
+      } else {
+        const wrap = part => open+part+close;
+        replacement = ['jokes','horoscopes','answers'].includes(input.id) && selected.includes('\n')
+          ? selected.split('\n').map(line=>line ? wrap(line) : '').join('\n') : wrap(selected);
+        offset = open.length;
+        length = replacement.length-open.length-close.length;
+      }
+    }
+    input.focus({preventScroll:true});
+    if (input.maxLength>=0 && value.length-(to-from)+replacement.length>input.maxLength) {
+      status.textContent = 'Не хватает места для оформления. Лимит символов: '+input.maxLength;
+      return;
+    }
+    input.setRangeText(replacement,from,to,'select');
+    input.setSelectionRange(from+offset,from+offset+(length ?? replacement.length));
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function addTools() {
+    if (tools.children.length) return;
+    for (const format of [...textFormats,null]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.title = format?.title || 'Убрать оформление выделения или всего поля';
+      button.setAttribute('aria-label',button.title);
+      button.textContent = format?.label || 'Очистить стиль';
+      button.className = 'tool-'+(format?.style || format?.tag || 'clear');
+      button.onmousedown = e => e.preventDefault();
+      button.onclick = () => apply(format);
+      tools.append(button);
+    }
+  }
+  input.addEventListener('focus',()=>{ addTools(); update(); });
+  input.addEventListener('keydown',event=>{
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    const tag = {KeyB:'b',KeyI:'i',KeyU:'u'}[event.code];
+    if (!tag) return;
+    event.preventDefault();
+    apply(textFormats.find(item=>item.tag===tag));
+  });
+  if (input.id==='description' || input.closest('#news,#alerts')) {
+    group.classList.add('format-expanded');
+    addTools();
+  }
   input.addEventListener('input',update);
   update();
 }
@@ -1125,7 +1213,9 @@ function rowActions(row) {
 }
 function linkRow(item) {
   const row = document.createElement('fieldset');
-  control(row,'Название',item.text).required = true;
+  const name = control(row,'Название',item.text);
+  name.required = true;
+  previewText(name);
   control(row,'Ссылка',item.action === 'random' ? '@random' : item.href).required = true;
   rowActions(row);
   return row;
@@ -1144,12 +1234,13 @@ function alertRow(item,game,history=false) {
   if (history) row.dataset.history = '1';
   if (game) row.dataset.game = game.id;
   const legend = document.createElement('legend');
-  legend.textContent = game ? 'Игра • '+game.title : 'Общее объявление';
+  legend.textContent = game ? 'Игра • '+plainText(game.title) : 'Общее объявление';
   row.append(legend);
   const input = control(row,'Сообщение',item.text,'textarea');
   input.rows = 4;
   input.required = true;
   input.maxLength = 300;
+  previewText(input);
   if (history) legend.textContent += ' · Архив';
   const label = document.createElement('label');
   const onlyAdult = document.createElement('input');
@@ -1368,7 +1459,7 @@ function refreshList(id,index) {
   const selected = Math.max(0,Math.min(index,rows.length-1));
   picker.replaceChildren(...rows.map((row,i)=>{
     const prefix = id==='alerts' && row.querySelector('input[type=checkbox]').checked ? '🔞 ' : '';
-    const title = prefix+(row.dataset.game ? '🎮 ' : '')+row.querySelector('input,textarea').value.trim().slice(0,65);
+    const title = prefix+(row.dataset.game ? '🎮 ' : '')+plainText(row.querySelector('input,textarea').value.trim()).slice(0,65);
     const date = row.querySelector('.story-date')?.value;
     row.hidden = i!==selected;
     return new Option((i+1)+'. '+([date,title].filter(Boolean).join(' · ') || 'Новая запись'),i);
@@ -1396,7 +1487,7 @@ function showArea() {
     group.disabled = group.hidden = group.dataset.section!==id;
   }
   field('resetStyle').hidden = !Object.hasOwn(designFields,id);
-  field('format-help').hidden = !['news','ticker','SITE','sidebar','headings'].includes(id);
+  field('format-help').hidden = !['news','ticker','SITE','sidebar','headings','alerts','menu','poll'].includes(id);
   field('content').querySelector('.primary').textContent = 'Опубликовать раздел «'+field('area').selectedOptions[0].dataset.title+'»';
 }
 function setupSections() {

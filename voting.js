@@ -31,9 +31,9 @@ function sharedVoting(games, content, resort) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'vote-link';
-      b.textContent = label;
-      b.title = title;
-      b.setAttribute('aria-label',title);
+      formatted(b,label);
+      b.title = plainText(title);
+      b.setAttribute('aria-label',b.title);
       b.setAttribute('aria-pressed',String(score?.mine===i));
       b.disabled = busy || !score || isPreview;
       b.onclick = ()=>sync(key,i);
@@ -41,7 +41,7 @@ function sharedVoting(games, content, resort) {
     }
     if (key.startsWith('poll:')) {
       const title = document.createElement('b');
-      title.textContent = content.poll.title;
+      formatted(title,content.poll.title);
       node.append(title);
       content.poll.options.forEach((name,i)=>{
         const n = score?.counts[i] ?? '…';
@@ -58,7 +58,7 @@ function sharedVoting(games, content, resort) {
         node.append(row);
       });
       const hint = document.createElement('p');
-      hint.textContent = 'Всего проголосовало: '+count+(score?.mine ? '. '+content.poll.thanks : '');
+      formatted(hint,'Всего проголосовало: '+count+(score?.mine ? '. '+content.poll.thanks : ''));
       node.append(hint);
     } else if (key.startsWith('game:')) {
       const details = document.createElement('details');
