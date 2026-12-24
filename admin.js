@@ -56,6 +56,7 @@ function loadVersion() {
   field('version-path').textContent = version?.file || 'Новая версия получит отдельную папку в games/.';
   clearFiles();
   field('by-link').defaultChecked = field('by-link').checked = !!version?.link;
+  field('link-window').defaultChecked = field('link-window').checked = version?.link?.newWindow !== false;
   for (const key of ['site','url']) {
     const input = field('link-'+key);
     input.defaultValue = input.value = version?.link?.[key] || '';
@@ -90,7 +91,7 @@ function hasEdits(ids) {
 function changeSelection(event) {
   const select = event.target;
   const switchingGame = select.id === 'game';
-  const inputs = ['name','caption','html','folder','by-link','link-site','link-url'];
+  const inputs = ['name','caption','html','folder','by-link','link-site','link-url','link-window'];
   if (switchingGame || field('primary').value==='new') inputs.push('primary');
   if (switchingGame) inputs.push('title','description','genre','cover','isNew','gameMessage','notifyGame','removeAlert');
   if (hasEdits(inputs) && !confirm('Отменить несохранённые изменения и переключиться?')) {
@@ -193,7 +194,7 @@ function gameLink() {
     field('link-url').focus();
     throw Error('Введите ссылку http:// или https:// либо iframe с таким адресом.');
   }
-  return {site:field('link-site').value.trim(),url:new URL(url).href};
+  return {site:field('link-site').value.trim(),url:new URL(url).href,newWindow:field('link-window').checked};
 }
 
 function buildGamePage(title,{site,url}) {

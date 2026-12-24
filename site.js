@@ -301,7 +301,18 @@ var step = 0;
 $("turbo").onclick = function () {
   $("support").textContent = tips[step++ % tips.length];
 };
-function play(g) {
+function gameLinkFor(g) {
+  const link = g.versions.find(v=>v.file===g.file)?.link;
+  return link && /^https?:\/\//i.test(link.url) && safeLink(link.url) ? link : null;
+}
+function openGameWindow(url) {
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) return false;
+  tab.opener = null;
+  tab.location.replace(url);
+  return true;
+}
+function play(g, inline=false) {
   if (!g || g.file === "about:blank") return;
   $("popup-bg").style.display = "none";
   if (isRestrictedGame(g) && state.cat!==adult) return;
@@ -314,8 +325,12 @@ function play(g) {
   }
   plays[g.id] = (plays[g.id] || 0) + 1;
   save("io_plays", plays);
-  const version = g.versions.find(v=>v.file===g.file);
-  currentFile = g.file + (version?.link ? '?play=1' : '');
+  const link = gameLinkFor(g);
+  if (link && link.newWindow !== false && !inline && openGameWindow(link.url)) {
+    renderAll();
+    return;
+  }
+  currentFile = link?.url || g.file;
   currentGame = g;
   playerFavLabel();
   $("player-title").textContent = g.title;
@@ -351,10 +366,7 @@ document.addEventListener("keydown", function (e) {
 });
 $("player-new").onclick = function (e) {
   e.preventDefault();
-  const link = currentGame?.versions.find(v=>v.file===currentFile.split('?')[0])?.link;
-  const external = link && /^https?:\/\//i.test(link.url) && safeLink(link.url);
-  window.open(external ? link.url : currentFile, "_blank", "noopener");
-  if (external) closePlayer();
+  if (currentGame && openGameWindow(currentFile) && currentFile!==currentGame.file) closePlayer();
 };
 function playerFavLabel() {
   $("player-fav").textContent = currentGame && favs.indexOf(currentGame.id) >= 0 ? "★ В избранном" : "☆ В избранное";
@@ -438,8 +450,15 @@ function card(g) {
   btns.appendChild(fb);
   if (g.file === "about:blank") pb.textContent = "После публикации";
   if (BUTTONS.cardNewWindow !== false && g.file !== "about:blank") {
-    var nb = el("a", "fav", "↗ в окне");
-    nb.href = g.file; nb.target = "_blank"; nb.rel = "noopener";
+    const link = gameLinkFor(g);
+    const opensWindow = link && link.newWindow !== false;
+    var nb = el("a", "fav", opensWindow ? "На сайте" : "↗ в окне");
+    nb.href = link?.url || g.file;
+    if (opensWindow) {
+      nb.onclick = e => { e.preventDefault(); play(g,true); };
+    } else {
+      nb.target = "_blank"; nb.rel = "noopener";
+    }
     btns.appendChild(nb);
   }
   info.appendChild(btns);
