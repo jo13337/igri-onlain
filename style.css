@@ -607,3 +607,40 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
   .admin :is(#controls,#game-nav,.publish-actions) button {flex:1 1 auto;min-height:38px}
   .admin .publish-actions .primary {flex-basis:100%}
 }
+
+/* Вход и редактор рекламных мест */
+.admin #login {max-width:490px;margin:18px auto}
+.admin #login label {margin:14px 0 4px;font-weight:bold}
+.admin #login input {min-height:38px}
+.admin #login .primary {min-width:125px;min-height:38px}
+.admin #access:not(:empty) {padding:7px;background:#fff5c7}
+.admin .ad-heading {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:9px;background:linear-gradient(90deg,#063b8a,#2269bb);color:white}
+.admin .ad-layout {display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;margin-top:12px}
+.admin #ad-places {max-height:550px;overflow:auto;scrollbar-gutter:stable;background:#edf4ff;border:2px inset #ccc;padding:3px}
+.admin #ad-places button {display:block;text-align:left;margin:0 0 4px;width:100%;padding:6px;overflow-wrap:anywhere}
+.admin #ad-places button[aria-pressed=false] {background:#f2f6ff;color:#123a7a;border-width:2px}
+.admin #ad-places small {display:block;margin-top:3px;font:11px Tahoma,Arial}
+.admin #ad-places .off[aria-pressed=false] {background:#eee;color:#555}
+.admin #slot-label {display:none}
+.admin .ad-workspace {min-width:0}
+.admin #slot-size {font:bold 12px monospace;background:#fff2b9;color:#182d5a;padding:3px 6px}
+.admin #slot-info {display:block;background:#e6efff;color:#123a7a;padding:7px}
+.admin #ads section>label {display:inline-flex;align-items:center;gap:4px;margin:10px 10px 10px 0;cursor:pointer}
+.admin #ads .creative {margin:10px 0;background:#f6f8fd;border:1px solid #9eb2d0}
+.admin #ads .creative>div {grid-template-columns:minmax(100px,34%) minmax(0,1fr)}
+.admin #ads .creative :is(img,video) {height:146px}
+.admin #ads .media-info {grid-column:1/-1;color:#175282;overflow-wrap:anywhere}
+.admin #ads .media-info.warning {color:#883900}
+.admin #ads .creative>button {margin:10px 6px 2px 0}
+.admin #ads .creative .remove {float:right;margin-right:0}
+.admin #ads .creative {display:flow-root}
+.admin .ad-tools {display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between}
+.admin #ad-editor button:disabled {opacity:.6;cursor:default}
+.admin #ad-changes {flex:1 1 200px;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:800px){
+  .admin .ad-layout {display:block}
+  .admin #ad-places {display:none}
+  .admin #slot-label {display:block;font-weight:bold}
+  .admin #ads .creative .remove {float:none}
+  .admin .ad-tools button {flex:auto}
+}

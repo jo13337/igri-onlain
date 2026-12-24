@@ -177,7 +177,6 @@ field('game').onchange = changeSelection;
 field('version').onchange = changeSelection;
 field('logout').onclick = () => location.reload();
 
-let accessTimer, checkId = 0;
 async function verifyAccess(value) {
   if (!value.startsWith('github_pat_')) throw Error('Укажите fine-grained токен GitHub.');
   const response = await fetch(endpoint, {
@@ -186,33 +185,16 @@ async function verifyAccess(value) {
   if (!response.ok) throw Error('GitHub отклонил запрос ('+response.status+'). Проверьте токен.');
   if (!(await response.json()).permissions?.admin) throw Error('Требуются права администратора репозитория.');
 }
-field('token').oninput = () => {
-  clearTimeout(accessTimer);
-  const id = ++checkId;
-  const value = field('token').value.trim();
-  field('access').textContent = value ? 'Проверяем токен…' : '';
-  if (!value) return;
-  accessTimer = setTimeout(async () => {
-    try {
-      await verifyAccess(value);
-      if (id===checkId) field('access').textContent = 'GitHub подтвердил права администратора.';
-    } catch (error) {
-      if (id===checkId) field('access').textContent = error.message;
-    }
-  },450);
-};
 field('login').onsubmit = async event => {
   event.preventDefault();
-  const button = event.submitter;
+  const button = field('login').querySelector('button[type=submit]');
+  if (button.disabled) return;
   button.disabled = true;
-  clearTimeout(accessTimer);
-  checkId++;
-  field('access').textContent = '';
+  field('access').textContent = 'Проверяем права на GitHub…';
   token = field('token').value.trim();
-  field('token').value = '';
-  notice('Проверка доступа…');
   try {
-    if (field('user').value !== 'jo1337' || !token.startsWith('github_pat_')) throw Error('Проверьте логин и fine-grained токен GitHub.');
+    const user = field('user').value.trim().toLowerCase();
+    if (user && !['jo13337','jo1337'].includes(user)) throw Error('Проверьте логин владельца репозитория или оставьте поле пустым.');
     await verifyAccess(token);
     head = (await api('/git/ref/heads/main')).object.sha;
     games = await readJSON('catalog.json');
@@ -221,13 +203,14 @@ field('login').onsubmit = async event => {
     field('controls').hidden = field('preview-tools').hidden = false;
     options('game',games,'title','＋ Добавить игру');
     loadGame();
+    field('token').value = '';
     field('login').hidden = true;
     field('showGames').click();
     notice('');
     await restoreGameDraft();
   } catch (error) {
     token = '';
-    notice(error.message);
+    field('access').textContent = error.message;
   } finally { button.disabled = false; }
 };
 const uploadedBlobs = new WeakMap();
@@ -612,12 +595,71 @@ field('showInbox').onclick = () => {
   schedulePreview();
 };
 const slotPicker = field('slot');
-for (const [id,title] of Object.entries(locations)) slotPicker.add(new Option(title,id));
+const adSizes = {leaderboard:'728 × 90',skyscraper:'120 × 600',button:'120 × 90',
+  banner:'468 × 60','banner-small':'234 × 60',rectangle:'300 × 250',popup:'300 × 250'};
+const adPlaces = new Map();
+function adSize(slot) { return adSizes[slot.replace(/\d+$/,'')]; }
+for (const [id,title] of Object.entries(locations)) {
+  const option = new Option(title,id);
+  slotPicker.add(option);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.append(title,document.createElement('small'));
+  button.onclick = () => { selectSlot(id); schedulePreview(); };
+  field('ad-places').append(button);
+  adPlaces.set(id,{button,option});
+}
+function adSnapshot(row) {
+  return JSON.stringify([row.fixed,...[...row.querySelectorAll('input,textarea,select')].map(input=>{
+    if (input.type==='checkbox') return input.checked;
+    if (input.type==='file') return input.files.length;
+    return input.value;
+  })]);
+}
+function updateAdOverview() {
+  let visible = 0;
+  const changed = [];
+  for (const [slot,{button,option}] of adPlaces) {
+    const row = field('ad-'+slot);
+    const enabled = row.querySelector('input').checked;
+    const count = row.querySelectorAll('.creative').length;
+    const dirty = row.saved!==adSnapshot(row);
+    const selected = slot===slotPicker.value;
+    if (dirty) changed.push(locations[slot]);
+    if (enabled) visible++;
+    const mode = !enabled ? 'Выключено' : count===1 ? 'Включено' :
+      row.querySelector('.rotate').checked ? 'Чередование' : 'Закреплён № '+(row.fixed+1);
+    button.setAttribute('aria-pressed',String(selected));
+    button.classList.toggle('off',!enabled);
+    button.lastChild.textContent = (dirty?'✎ ':'')+mode+' · '+count+' шт.';
+    option.text = (dirty?'✎ ':'')+locations[slot]+(enabled?'':' · выкл.');
+    if (selected) {
+      field('slot-title').textContent = locations[slot];
+      field('slot-size').textContent = adSize(slot)+' px';
+      field('slot-info').textContent = mode+' · Вариант '+(row.active+1)+' из '+count;
+      field('undo-slot').disabled = !dirty;
+      field('show-slot').disabled = !enabled;
+    }
+  }
+  field('ad-summary').textContent = 'Включено '+visible+' из '+adPlaces.size;
+  field('ad-changes').textContent = changed.length ? 'Не опубликовано — '+changed.join(', ') : 'Нет изменений';
+  field('ad-editor').querySelector('.primary').disabled = !changed.length;
+}
 function selectSlot(slot) {
   slotPicker.value = slot;
-  for (const row of field('ads').children) row.hidden = row.id!=='ad-'+slot;
+  for (const row of field('ads').children) {
+    row.hidden = row.id!=='ad-'+slot;
+    if (row.hidden) row.querySelectorAll('video').forEach(video=>video.pause());
+  }
+  updateAdOverview();
 }
 slotPicker.onchange = () => selectSlot(slotPicker.value);
+field('ads').addEventListener('input',updateAdOverview);
+field('ads').addEventListener('change',updateAdOverview);
+field('undo-slot').onclick = () => {
+  if (!confirm('Вернуть опубликованные настройки блока «'+locations[slotPicker.value]+'»?')) return;
+  renderAds(slotPicker.value);
+};
 field('show-slot').onclick = () => {
   if (screenBox.hidden) field('preview-toggle').click();
   previewSlot = slotPicker.value;
@@ -628,21 +670,28 @@ function releaseMedia(node) {
     if (media.src.startsWith('blob:')) URL.revokeObjectURL(media.src);
   }
 }
-function renderAds() {
-  releaseMedia(field('ads'));
-  field('ads').replaceChildren();
-  for (const slot of Object.keys(locations)) {
+function renderAds(only) {
+  if (!only) {
+    releaseMedia(field('ads'));
+    field('ads').replaceChildren();
+  }
+  for (const slot of only ? [only] : Object.keys(locations)) {
     const ad = content.ads[slot];
     const row = document.createElement('section');
     row.id = 'ad-'+slot;
-    field('ads').append(row);
-    const enabled = control(row,' Показывать','');
+    if (only) {
+      const previous = field(row.id);
+      releaseMedia(previous);
+      previous.replaceWith(row);
+    } else field('ads').append(row);
+    const enabled = control(row,'Показывать на сайте','');
     enabled.type = 'checkbox';
     enabled.checked = ad.enabled;
-    const rotate = control(row,' Чередовать при обновлении','');
+    const rotate = control(row,'Чередовать при обновлении','');
     rotate.type = 'checkbox';
     rotate.className = 'rotate';
     rotate.checked = !!ad.rotate;
+    for (const toggle of [enabled,rotate]) toggle.parentNode.prepend(toggle);
     const bar = document.createElement('div');
     bar.className = 'ad-line';
     const list = document.createElement('div');
@@ -663,13 +712,14 @@ function renderAds() {
       bar.replaceChildren();
       [...boxes].forEach((box,i)=>{
         box.hidden = i!==active;
+        if (box.hidden) box.querySelector('video')?.pause();
         const pinned = !rotate.checked && fixed===i;
         const tab = button(bar,(pinned?'★ ':'')+'№ '+(i+1),()=>{ active=i; draw(); });
         tab.setAttribute('aria-pressed',String(i===active));
         box.querySelector('.pin').hidden = pinned || boxes.length<2;
         box.querySelector('.remove').hidden = boxes.length<2;
       });
-      button(bar,'+ Добавить',()=>{
+      button(bar,'+ Вариант',()=>{
         append({});
         active = boxes.length-1;
         rotate.checked = true;
@@ -677,6 +727,7 @@ function renderAds() {
       });
       row.fixed = fixed;
       row.active = active;
+      if (row.saved) updateAdOverview();
     }
     rotate.onchange = () => { if (!rotate.checked) fixed=active; draw(); };
     function append(item) {
@@ -692,6 +743,23 @@ function renderAds() {
       const media = document.createElement('div');
       box.append(media);
       imagePicker(media,item.img || '','Шуточная заглушка',true);
+      const info = document.createElement('small');
+      info.className = 'media-info';
+      media.append(info);
+      function dimensions(event) {
+        const node = event.target;
+        const width = node.naturalWidth || node.videoWidth;
+        const height = node.naturalHeight || node.videoHeight;
+        if (!width || !height) return;
+        const [w,h] = adSize(slot).split(' × ').map(Number);
+        const mismatch = Math.abs(width*h/(height*w)-1) > 0.04;
+        info.classList.toggle('warning',mismatch);
+        info.textContent = 'Файл: '+width+' × '+height+' px'+(mismatch ? ' · Пропорции отличаются от блока. Проверьте на странице.' : '');
+      }
+      media.addEventListener('change',()=>{ info.textContent = ''; });
+      media.addEventListener('load',dimensions,true);
+      media.addEventListener('loadedmetadata',dimensions,true);
+      media.addEventListener('error',()=>{ info.textContent='Не удалось показать файл.'; },true);
       const url = control(media,'Ссылка по клику',item.url || '');
       url.placeholder = 'https://… или оставьте пустым';
       url.type = 'url';
@@ -710,6 +778,21 @@ function renderAds() {
         rotate.checked = false;
         draw();
       }).className = 'pin';
+      button(box,'Дублировать',()=>{
+        const image = media.querySelector('select');
+        const file = media.querySelector('input[type=file]');
+        const copy = append({img:image.value,url:url.value,html:code.value});
+        const copyType = copy.querySelector('select');
+        copyType.value = type.value;
+        copyType.onchange();
+        if (file.files.length) {
+          const upload = copy.querySelector('input[type=file]');
+          upload.files = file.files;
+          upload.onchange();
+        }
+        active = boxes.length-1;
+        draw();
+      });
       button(box,'Удалить вариант',()=>{
         if (!confirm('Удалить этот вариант из блока?')) return;
         releaseMedia(box);
@@ -719,16 +802,18 @@ function renderAds() {
         active = Math.min(active,boxes.length-1);
         if (boxes.length===1) rotate.checked=false;
         draw();
-      }).className = 'remove';
+      }).className = 'remove danger';
       box.reveal = () => {
         field('showAds').click();
         selectSlot(slot);
         active = [...boxes].indexOf(box);
         draw();
       };
+      return box;
     }
     (ad.variants || [ad]).forEach(append);
     draw();
+    row.saved = adSnapshot(row);
   }
   selectSlot(slotPicker.value);
 }

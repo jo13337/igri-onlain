@@ -3,15 +3,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self'; frame-src 'self'; media-src 'self' blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <title>Управление играми • Igri Onlain</title>
-<link rel="stylesheet" href="style.css?v=123">
+<link rel="stylesheet" href="style.css?v=125">
 <main class="admin">
 <a href="./">← Igri Onlain</a>
 <h1>Igri Onlain :: Админка</h1>
-<form id="login" class="panel" autocomplete="off">
-<label>Логин<input id="user" required autocomplete="off"></label>
-<label>Токен GitHub<input id="token" type="password" required autocomplete="off"></label>
+<form id="login" class="panel" method="post" autocomplete="on">
+<label for="user">Логин GitHub</label>
+<input id="user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="jo13337">
+<label for="token">Токен GitHub</label>
+<input id="token" name="password" type="password" required autocomplete="current-password" autocapitalize="none" spellcheck="false">
+<p><small>В Bitwarden сохраните токен GitHub в поле «Пароль». Если сохранён только токен, логин можно оставить пустым.</small></p>
 <details><summary>Где взять токен?</summary><p>Владелец репозитория может <a href="https://github.com/settings/personal-access-tokens/" target="_blank" rel="noreferrer">создать токен</a> с доступом только к igri-onlain и правом Contents → Read and write. Ключ действует в панели до выхода или обновления страницы.</p></details>
-<p id="access" role="status"></p><button class="primary">Войти</button>
+<p id="access" role="status"></p><button type="submit" class="primary">Войти</button>
 </form>
 <p id="notice" role="status"></p>
 <div id="controls" hidden>
@@ -89,10 +92,20 @@
 <div class="publish-actions"><button class="primary">Опубликовать раздел</button> <button type="button" id="resetStyle">Стандартные значения раздела</button></div>
 </form>
 <form id="ad-editor" class="panel" hidden>
-<div class="ad-line"><label>Место на сайте<select id="slot"></select></label>
-<button type="button" id="show-slot">Показать на странице</button></div>
+<div class="ad-heading"><strong>Рекламные места</strong><span id="ad-summary" role="status"></span></div>
+<div class="ad-layout">
+<nav id="ad-places" aria-label="Рекламные места"></nav>
+<div class="ad-workspace">
+<label id="slot-label">Место на сайте<select id="slot"></select></label>
+<div class="ad-heading"><strong id="slot-title"></strong><span id="slot-size"></span></div>
+<small id="slot-info"></small>
 <div id="ads"></div>
-<div class="publish-actions"><button class="primary">Опубликовать рекламу</button></div>
+<div class="ad-tools">
+<button type="button" id="show-slot">Показать на странице</button>
+<button type="button" id="undo-slot" disabled>Отменить правки блока</button>
+</div>
+</div></div>
+<div class="publish-actions"><span id="ad-changes" role="status"></span><button class="primary">Опубликовать рекламу</button></div>
 </form>
 <form id="editor" class="panel" hidden>
 <div id="game-draft" class="ad-line" hidden><span id="draft-status" role="status"></span>
@@ -147,4 +160,4 @@
 </section>
 <label><input id="notifyGame" type="checkbox"> Сообщить игрокам об обновлении</label>
 <div class="publish-actions"><button type="button" id="next-files">Далее → Версия</button><button class="primary">Опубликовать игру</button></div></form>
-</main><script src="config.js?v=115"></script><script src="portal.js?v=124"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=124"></script><script src="manage.js?v=124"></script><script src="game-draft.js?v=124"></script></html>
+</main><script src="config.js?v=115"></script><script src="portal.js?v=124"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=125"></script><script src="manage.js?v=124"></script><script src="game-draft.js?v=124"></script></html>
