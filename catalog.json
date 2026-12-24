@@ -126,7 +126,7 @@
         "link": {
           "site": "itch.io",
           "url": "https://myjuovertime.itch.io/proxy-doll",
-          "newWindow": false
+          "newWindow": true
         }
       }
     ],
