@@ -12,7 +12,7 @@
       }
     ],
     "cover": "ads/Phantom_Fists_3D.html.jpg",
-    "isNew": true,
+    "isNew": false,
     "folder": "Phantom_Fists_3D",
     "defaultFile": "games/Phantom_Fists_3D/v1/index.html",
     "devices": [
