@@ -209,7 +209,7 @@
     "alert": {
       "id": "f7a89ce2-d8ba-4f9c-a921-e195e6edf5b0",
       "at": "2026-12-23T16:27:21.255Z",
-      "text": "Новая игра! Proxy Doll",
+      "text": "Новая игра! Proxy Doll — v0.2.1",
       "versionFile": "games/Proxy_Doll/v0.2.1/index.html",
       "adult": true
     },
@@ -245,7 +245,7 @@
     "alert": {
       "id": "ae002878-7de8-433b-a1b4-c67432195031",
       "at": "2026-12-24T04:58:10.327Z",
-      "text": "Новая игра! World Tamer",
+      "text": "Новая игра! World Tamer — v0.46.0",
       "versionFile": "games/World_Tamer/v0.46.0/index.html",
       "adult": true
     },
