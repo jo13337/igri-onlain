@@ -1,31 +1,14 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
-// ==================== НАСТРОЙКИ И КОНСТАНТЫ ====================
 export const DEFAULT_SETTINGS = {
-  npcAnimations: true,
-  animWalkLegs: true,
-  animArms: true,
-  animTorsoBreath: true,
-  animHeadLook: true,
-  animReactions: true,
-  animAnimals: true,
-  viewBobbing: true,
-  animSpeed: 1.0,
-  animIntensity: 1.0,
-  mutationThirdArm: true,
-  extinguisherRange: 12,
-  foamTracesEnabled: true,
-  fov: 72,
-  mouseSensitivity: 1.0,
-  shadowQuality: 'high',
-  renderDistance: 'far',
-  timePreset: 'day',
-  soundEnabled: true,
-  masterVolume: 0.75,
-  showNameplates: true,
-  debugRigInfo: false,
-  flipModelFacing: false
+  npcAnimations: true, animWalkLegs: true, animArms: true, animTorsoBreath: true,
+  animHeadLook: true, animReactions: true, animExpressions: true, animSecondary: true,
+  animAnimals: true, viewBobbing: true, animSpeed: 1.0, animIntensity: 1.0,
+  mutationThirdArm: true, extinguisherRange: 12, foamTracesEnabled: true,
+  fov: 72, mouseSensitivity: 1.0, shadowQuality: 'high', renderDistance: 'far',
+  timePreset: 'day', soundEnabled: true, masterVolume: 0.75,
+  showNameplates: true, debugRigInfo: false, flipModelFacing: false
 };
 
 export const TIME_PRESETS = {
@@ -41,9 +24,7 @@ try {
     const parsed = JSON.parse(saved);
     if (parsed && typeof parsed === 'object') {
       for (const k of Object.keys(DEFAULT_SETTINGS)) {
-        if (k in parsed && typeof parsed[k] === typeof DEFAULT_SETTINGS[k]) {
-          settings[k] = parsed[k];
-        }
+        if (k in parsed && typeof parsed[k] === typeof DEFAULT_SETTINGS[k]) settings[k] = parsed[k];
       }
     }
   }
@@ -54,11 +35,8 @@ if (!['high', 'medium', 'off'].includes(settings.shadowQuality)) settings.shadow
 if (!['far', 'medium', 'near'].includes(settings.renderDistance)) settings.renderDistance = DEFAULT_SETTINGS.renderDistance;
 
 export function saveSettings() {
-  try {
-    localStorage.setItem('mc_village_settings_v2', JSON.stringify(settings));
-  } catch (_) {}
+  try { localStorage.setItem('mc_village_settings_v2', JSON.stringify(settings)); } catch (_) {}
 }
-
 export function resetSettingsToDefault() {
   Object.assign(settings, DEFAULT_SETTINGS);
   saveSettings();
@@ -75,14 +53,8 @@ export const BOND_POINTS_COOL = 20;
 
 export const NPC_CONFIGS = [
   {
-    id: 'jenny',
-    name: 'Дженни',
-    file: 'jenny.glb',
-    start: [-4, 0, 5],
-    rotY: 0,
-    modelRotY: Math.PI,
-    headRotY: 0,
-    targetHeight: 2.32,
+    id: 'jenny', name: 'Дженни', file: 'jenny.glb',
+    start: [-4, 0, 5], rotY: 0, modelRotY: Math.PI, headRotY: 0, targetHeight: 2.32,
     lines: [
       'Привет! Я Дженни. Теперь мои части тела двигаются плавно, даже без скелетного рига!',
       'Если погладить меня или поговорить, у тебя заряжается третья рука-огнетушитель!',
@@ -90,12 +62,8 @@ export const NPC_CONFIGS = [
     ]
   },
   {
-    id: 'chel',
-    name: 'Лилит',
-    file: 'chel.glb',
-    start: [4, 0, 5],
-    rotY: 0,
-    targetHeight: 2.32,
+    id: 'chel', name: 'Лилит', file: 'chel.glb',
+    start: [4, 0, 5], rotY: 0, targetHeight: 2.32,
     lines: [
       'Эй! Я Лилит. Осмотри деревню — я могу ходить с тобой, если нажмёшь F.',
       'Анимации головы, рук, колен и дыхания можно детально настроить в меню по клавише O!',
@@ -104,17 +72,11 @@ export const NPC_CONFIGS = [
   }
 ];
 
-// ==================== СЦЕНА, КАМЕРА, РЕНДЕРЕР, СВЕТ ====================
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x88c8ff);
 scene.fog = new THREE.Fog(0x88c8ff, 48, 145);
 
-export const camera = new THREE.PerspectiveCamera(
-  settings.fov,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  240
-);
+export const camera = new THREE.PerspectiveCamera(settings.fov, window.innerWidth / window.innerHeight, 0.1, 240);
 camera.position.set(0, 1.8, 16);
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -152,109 +114,81 @@ dirLight.shadow.bias = -0.0005;
 dirLight.shadow.normalBias = 0.025;
 scene.add(dirLight);
 
-// ==================== УВЕДОМЛЕНИЯ ====================
 export function showToast(msg) {
   const container = document.getElementById('toast-container');
   if (!container) return;
-
-  while (container.children.length >= 4) {
-    container.firstElementChild.remove();
-  }
-
+  while (container.children.length >= 4) container.firstElementChild.remove();
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
   container.appendChild(el);
-
   setTimeout(() => {
     el.style.opacity = '0';
     setTimeout(() => el.remove(), 260);
   }, 2400);
 }
 
-// ==================== АУДИО (Web Audio API) ====================
-let audioCtx = null;
-let masterGainNode = null;
+// ==================== ФАЙЛОВЫЕ ЗВУКИ (audio/) ====================
+const audioPools = {};
+const AUDIO_MAX_INDEX = 10;
+const audioPoolPromises = {};
 
-export function getAudioCtx() {
-  if (!audioCtx) {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (Ctx) {
-      audioCtx = new Ctx();
-      masterGainNode = audioCtx.createGain();
-      masterGainNode.gain.value = settings.soundEnabled ? settings.masterVolume : 0;
-      masterGainNode.connect(audioCtx.destination);
+async function loadAudioPool(folder, prefix) {
+  if (audioPoolPromises[folder]) return audioPoolPromises[folder];
+  audioPoolPromises[folder] = (async () => {
+    const pool = [];
+    for (let i = 1; i <= AUDIO_MAX_INDEX; i++) {
+      const url = `${folder}/${prefix}${i}.mp3`;
+      try {
+        const res = await fetch(url, { method: 'HEAD' });
+        if (res.ok) pool.push(url); else break;
+      } catch (_) { break; }
     }
-  }
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-  if (masterGainNode) {
-    masterGainNode.gain.setTargetAtTime(
-      settings.soundEnabled ? settings.masterVolume : 0,
-      audioCtx.currentTime,
-      0.02
-    );
-  }
-  return audioCtx;
+    audioPools[folder] = pool;
+    return pool;
+  })();
+  return audioPoolPromises[folder];
 }
 
-export function updateMasterVolume() {
-  if (audioCtx && masterGainNode) {
-    masterGainNode.gain.setTargetAtTime(
-      settings.soundEnabled ? settings.masterVolume : 0,
-      audioCtx.currentTime,
-      0.02
-    );
-  }
+export function preloadAllAudio() {
+  const specs = [
+    ['audio/extinguish', 'extinguish'], ['audio/pet', 'pet'], ['audio/talk', 'talk'],
+    ['audio/chew', 'chew'], ['audio/pain', 'pain'], ['audio/burn', 'burn'],
+    ['audio/levelup', 'levelup'], ['audio/sheep', 'sheep'], ['audio/pig', 'pig']
+  ];
+  specs.forEach(([folder, prefix]) => { loadAudioPool(folder, prefix).catch(() => {}); });
 }
 
-export function playTone(freq, duration = 0.12, type = 'sine', gain = 0.08, slideTo = null) {
+function playRandomAudio(folder, prefix, volume = 0.85) {
   if (!settings.soundEnabled || settings.masterVolume <= 0.005) return;
-  const ctx = getAudioCtx();
-  if (!ctx || !masterGainNode) return;
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, ctx.currentTime);
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + duration);
-  g.gain.setValueAtTime(gain, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
-  osc.connect(g);
-  g.connect(masterGainNode);
-  osc.start();
-  osc.stop(ctx.currentTime + duration);
+  const pool = audioPools[folder];
+  if (!pool || pool.length === 0) return;
+  const url = pool[Math.floor(Math.random() * pool.length)];
+  try {
+    const audio = new Audio(url);
+    audio.volume = Math.max(0, Math.min(1, volume * settings.masterVolume));
+    audio.play().catch(() => {});
+  } catch (_) {}
 }
 
-export function playPetSound() { playTone(520, 0.12, 'triangle', 0.09, 760); }
-export function playTalkSound() { playTone(380, 0.08, 'sine', 0.06, 440); }
-export function playLevelUpSound() {
-  playTone(523, 0.12, 'triangle', 0.1);
-  setTimeout(() => playTone(659, 0.12, 'triangle', 0.1), 90);
-  setTimeout(() => playTone(784, 0.22, 'triangle', 0.11), 180);
-}
-
+let _lastSprayTime = 0;
 export function playSpraySound() {
-  if (!settings.soundEnabled || settings.masterVolume <= 0.005) return;
-  const ctx = getAudioCtx();
-  if (!ctx || !masterGainNode) return;
-  const bufferSize = Math.floor(ctx.sampleRate * 0.09);
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.45;
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.value = 1400;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.065, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
-  src.connect(filter);
-  filter.connect(g);
-  g.connect(masterGainNode);
-  src.start();
+  const now = performance.now();
+  if (now - _lastSprayTime < 240) return;
+  _lastSprayTime = now;
+  playRandomAudio('audio/extinguish', 'extinguish', 0.75);
+}
+export function playPetSound()     { playRandomAudio('audio/pet', 'pet', 0.85); }
+export function playTalkSound()    { playRandomAudio('audio/talk', 'talk', 0.8); }
+export function playLevelUpSound() { playRandomAudio('audio/levelup', 'levelup', 0.92); }
+export function playChewSound()    { playRandomAudio('audio/chew', 'chew', 0.8); }
+export function playPainSound()    { playRandomAudio('audio/pain', 'pain', 0.75); }
+export function playBurnSound()    { playRandomAudio('audio/burn', 'burn', 0.65); }
+export function playAnimalSound(kind) {
+  if (kind === 'sheep') playRandomAudio('audio/sheep', 'sheep', 0.75);
+  else playRandomAudio('audio/pig', 'pig', 0.75);
 }
 
-export function playAnimalSound(kind) {
-  if (kind === 'sheep') playTone(320, 0.22, 'sawtooth', 0.04, 270);
-  else playTone(165, 0.14, 'square', 0.035, 115);
-}
+// Совместимость с импортами (Web Audio API не используется)
+export function getAudioCtx() { return null; }
+export function updateMasterVolume() {}

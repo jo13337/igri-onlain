@@ -110,7 +110,7 @@ function getMat(tex, extra = {}) {
   return matCache.get(key);
 }
 
-// ==================== ЭФФЕКТЫ (СЕРДЕЧКИ, ПАР, СЛЕДЫ ПЕНЫ) ====================
+// ==================== ЭФФЕКТЫ (СЕРДЕЧКИ, ПАР, ЖЖЕНИЕ, СЛЕДЫ ПЕНЫ) ====================
 export const floaters = [];
 export const surfaceTraces = [];
 const MAX_SURFACE_TRACES = 420;
@@ -150,6 +150,34 @@ export function spawnSteamBurst(pos, count = 6) {
       vy: 0.65 + Math.random() * 0.75,
       vz: (Math.random() - 0.5) * 0.9,
       life: 0.75,
+      isSteam: true
+    });
+  }
+}
+
+// Жжение — оранжевые искры при ритуале Fire & Ice
+export function spawnBurnBurst(pos, count = 3) {
+  for (let i = 0; i < count; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xff7a2e,
+      transparent: true,
+      opacity: 0.9
+    });
+    const m = new THREE.Mesh(steamGeo, mat);
+    m.position.set(
+      pos.x + (Math.random() - 0.5) * 0.7,
+      pos.y + 1.0 + Math.random() * 1.0,
+      pos.z + (Math.random() - 0.5) * 0.7
+    );
+    const s = 0.35 + Math.random() * 0.5;
+    m.scale.setScalar(s);
+    scene.add(m);
+    floaters.push({
+      mesh: m,
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: 0.8 + Math.random() * 0.7,
+      vz: (Math.random() - 0.5) * 0.5,
+      life: 0.6,
       isSteam: true
     });
   }
@@ -278,7 +306,7 @@ function createBed(x, z, rotY = 0, color = '#d63e3e', label = 'Кровать') 
 
   const halfW = (Math.abs(Math.sin(rotY)) > 0.7) ? 1.2 : 0.7;
   const halfD = (Math.abs(Math.sin(rotY)) > 0.7) ? 0.7 : 1.2;
-  colliders.push({ minX: x - halfW, maxX: x + halfW, minY: 0.16, maxY: 0.9, minZ: z - halfD, maxZ: z + halfD });
+  colliders.push({ minX: x - halfW, maxX: x + halfW, minY: 0.16, maxY: 0.9, minZ: z - halfD, maxZ: z + halfD, isBed: true });
   envBoxes.push({ minX: x - halfW, maxX: x + halfW, minY: 0.16, maxY: 0.9, minZ: z - halfD, maxZ: z + halfD });
 
   const bedObj = {
@@ -352,7 +380,6 @@ function createHouse(cx, cz, w, d, h, doorSide = 'south', bedColor = '#d63e3e') 
     boxMesh(w + 1.2 - i * 1.4, 0.6, d + 1.2 - i * 1.4, getMat(roofTex), cx, h + 0.3 + i * 0.6, cz, false, true);
   }
 
-  // Мебель ставится так, чтобы не перекрывать дверь и не пересекать кровать
   const deskZ = (doorSide === 'west') ? cz + d / 2 - 1.7 : cz;
   const stoolZ = (doorSide === 'west') ? deskZ - 1.0 : deskZ + 1.1;
   boxMesh(1.4, 0.85, 1.0, getMat(darkPlankTex), cx - w / 2 + 1.5, 0.58, deskZ);
@@ -459,10 +486,24 @@ export function buildVillage() {
 }
 
 // ==================== КОЛЛИЗИИ, ЛУЧИ И ОКРУЖЕНИЕ ====================
-export function isBlockedAt(x, y, z, radius = 0.36, height = 1.75) {
+export function getBedSurfaceY(x, z, radius = 0.2) {
+  for (let i = 0; i < beds.length; i++) {
+    const b = beds[i];
+    const halfW = (Math.abs(Math.sin(b.rotY)) > 0.7) ? 1.2 : 0.7;
+    const halfD = (Math.abs(Math.sin(b.rotY)) > 0.7) ? 0.7 : 1.2;
+    if (x + radius > b.center.x - halfW && x - radius < b.center.x + halfW &&
+        z + radius > b.center.z - halfD && z - radius < b.center.z + halfD) {
+      return 0.72;
+    }
+  }
+  return 0;
+}
+
+export function isBlockedAt(x, y, z, radius = 0.36, height = 1.75, ignoreBeds = false) {
   if (Math.abs(x) > WALK_BOUND || Math.abs(z) > WALK_BOUND) return true;
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
+    if (ignoreBeds && c.isBed) continue;
     if (x + radius > c.minX && x - radius < c.maxX &&
         z + radius > c.minZ && z - radius < c.maxZ &&
         y + height > c.minY && y < c.maxY) {

@@ -3,43 +3,33 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   NPC_CONFIGS, BOND_STEP, BOND_POINTS_PET, BOND_POINTS_COOL,
   settings, scene, camera, showToast,
-  playPetSound, playLevelUpSound, playAnimalSound
+  playPetSound, playLevelUpSound, playAnimalSound,
+  playChewSound, playPainSound, playBurnSound
 } from './engine.js';
-import { isBlockedAt, spawnHearts, spawnSteamBurst } from './world.js';
+import { isBlockedAt, spawnHearts, spawnSteamBurst, spawnBurnBurst } from './world.js';
+import { THRUST_CONFIG } from './player.js';
+import {
+  dampValue, dampRot, classifyMeshPart, updateNpcAnimations, triggerNpcAnimation
+} from './animations.js';
+export { dampValue, dampRot, triggerNpcAnimation };
 
-// ==================== МАТЕМАТИКА ПЛАВНОСТИ И ПРОЦЕДУРНЫЙ РИГ ====================
-export function dampValue(cur, target, lambda, dt) {
-  return THREE.MathUtils.lerp(cur, target, 1 - Math.exp(-lambda * dt));
-}
+// ==================== РИТУАЛ: НАСТРОЙКИ ПОДХОДА ====================
+// Дистанция, на которой NPC останавливается перед игроком (в метрах).
+// Меняй это значение, если хочешь ближе/дальше.
+const RITUAL_APPROACH_DIST = 0.85;
+// Порог остановки «доехал до цели» (в метрах) — чуть меньше, чтобы не дрожал.
+const RITUAL_APPROACH_STOP_EPS = 0.15;
+// Минимальный зазор при упоре в стену (в метрах).
+const RITUAL_APPROACH_MIN_DIST = 0.5;
+// Радиус коллизии NPC во время подхода (чтобы мог подойти вплотную).
+const RITUAL_APPROACH_RADIUS = 0.32;
+// Скорость подхода (м/с) и дистанция плавного торможения (м).
+const RITUAL_APPROACH_SPEED = 3.6;
+const RITUAL_APPROACH_SLOWDOWN = 0.7;
+// Таймаут подхода — если не дошёл за N секунд, начинаем ритуал на месте.
+const RITUAL_APPROACH_TIMEOUT = 8.0;
 
-export function dampRot(obj, rx, ry, rz, lambda, dt) {
-  if (!obj) return;
-  obj.rotation.x = dampValue(obj.rotation.x, rx, lambda, dt);
-  obj.rotation.y = dampValue(obj.rotation.y, ry, lambda, dt);
-  obj.rotation.z = dampValue(obj.rotation.z, rz, lambda, dt);
-}
-
-function classifyAncestorName(mesh) {
-  let cur = mesh;
-  while (cur) {
-    const n = (cur.name || '').toLowerCase();
-    if (n && !n.startsWith('object_') && !n.startsWith('sketchfab') && n !== 'root' && n !== 'gltf_scenerootnode') {
-      if (/shin.*r|r.*shin|calf.*r|foot.*r|boot.*r|ankle.*r/.test(n)) return { slot: 'shinR', named: true };
-      if (/shin.*l|l.*shin|calf.*l|foot.*l|boot.*l|ankle.*l/.test(n)) return { slot: 'shinL', named: true };
-      if (/leg.*r|thigh.*r|r.*leg/.test(n)) return { slot: 'legR', named: true };
-      if (/leg.*l|thigh.*l|l.*leg/.test(n)) return { slot: 'legL', named: true };
-      if (/forearm.*r|lowerarm.*r|hand.*r|wrist.*r/.test(n)) return { slot: 'forearmR', named: true };
-      if (/forearm.*l|lowerarm.*l|hand.*l|wrist.*l/.test(n)) return { slot: 'forearmL', named: true };
-      if (/arm.*r|shoulder.*r|sleeve.*r|r.*arm/.test(n)) return { slot: 'armR', named: true };
-      if (/arm.*l|shoulder.*l|sleeve.*l|l.*arm/.test(n)) return { slot: 'armL', named: true };
-      if (/head|hair|face|hat|eyes|mouth|ear|crown|helmet|neck/.test(n)) return { slot: 'head', named: true };
-      if (/curves|skirt|cape|cloak|tail|backpack|bag/.test(n)) return { slot: 'curves', named: true };
-      if (/body|torso|chest|waist|pelvis|hip|shirt|jacket/.test(n)) return { slot: 'torso', named: true };
-    }
-    cur = cur.parent;
-  }
-  return { slot: 'unknown', named: false };
-}
+// ==================== ПРОЦЕДУРНЫЙ РИГ (JENNY & CHEL) =====================
 
 function setPivotWorldPos(pivot, parent, worldVec) {
   parent.updateMatrixWorld(true);
@@ -73,6 +63,13 @@ function buildProceduralRig(gltfScene, targetHeight, headRotY = 0, modelRotY = 0
 
   const meshes = [];
   const namedSlotsFound = new Set();
+  const expr = {
+    blush: [], heart: [],
+    openL: [], openR: [], closedL: [], closedR: [],
+    browL: [], browR: [],
+    mouthNormal: [], mouthWideSmug: [], mouthSmug: [],
+    mouthHappy: [], mouthWorried: [], mouthSurprised: [], mouthDown: []
+  };
 
   gltfScene.traverse((obj) => {
     if (obj.isMesh) {
@@ -88,10 +85,21 @@ function buildProceduralRig(gltfScene, targetHeight, headRotY = 0, modelRotY = 0
       const mb = new THREE.Box3().setFromObject(obj);
       if (mb.isEmpty()) return;
       const center = mb.getCenter(new THREE.Vector3());
-      const cls = classifyAncestorName(obj);
+      const cls = classifyMeshPart(obj);
+      if (cls.exprTag === 'hiddenExtra') {
+        obj.visible = false;
+      } else if (cls.exprTag && expr[cls.exprTag]) {
+        expr[cls.exprTag].push(obj);
+      }
       if (cls.named && cls.slot !== 'torso') namedSlotsFound.add(cls.slot);
       meshes.push({ mesh: obj, box: mb, center, slot: cls.slot, wasNamed: cls.named });
     }
+  });
+
+  [...expr.blush, ...expr.heart, ...expr.closedL, ...expr.closedR,
+   ...expr.mouthWideSmug, ...expr.mouthSmug, ...expr.mouthHappy,
+   ...expr.mouthWorried, ...expr.mouthSurprised, ...expr.mouthDown].forEach((m) => {
+    m.visible = false;
   });
 
   let namedCount = 0;
@@ -152,6 +160,14 @@ function buildProceduralRig(gltfScene, targetHeight, headRotY = 0, modelRotY = 0
     H * 0.42
   );
 
+  const makePivot = (parent, box, worldPos) => {
+    if (!box) return null;
+    const p = new THREE.Group();
+    parent.add(p);
+    setPivotWorldPos(p, parent, worldPos || box.getCenter(new THREE.Vector3()));
+    return p;
+  };
+
   const rigRoot = new THREE.Group();
   rigRoot.name = 'ProceduralRigRoot';
 
@@ -160,25 +176,50 @@ function buildProceduralRig(gltfScene, targetHeight, headRotY = 0, modelRotY = 0
   pelvisPivot.userData.baseY = legTopY;
   rigRoot.add(pelvisPivot);
 
+  const hipPivot = makePivot(pelvisPivot, slotBoxes.hip, new THREE.Vector3(torsoCenter.x, legTopY, torsoCenter.z)) || new THREE.Group();
+  if (!hipPivot.parent) pelvisPivot.add(hipPivot);
+
+  const hipbendPivot = makePivot(pelvisPivot, slotBoxes.hipbend, new THREE.Vector3(torsoCenter.x, legTopY + 0.04 * H, torsoCenter.z)) || new THREE.Group();
+  if (!hipbendPivot.parent) pelvisPivot.add(hipbendPivot);
+
   const torsoPivot = new THREE.Group();
   torsoPivot.position.set(0, 0, 0);
   pelvisPivot.add(torsoPivot);
 
+  const upperBodyLPivot = makePivot(torsoPivot, slotBoxes.upperBodyL);
+  const upperBodyRPivot = makePivot(torsoPivot, slotBoxes.upperBodyR);
+
+  const boobLPivot = makePivot(torsoPivot, slotBoxes.boobL, slotBoxes.boobL ? new THREE.Vector3(slotBoxes.boobL.getCenter(new THREE.Vector3()).x, slotBoxes.boobL.max.y - 0.02, slotBoxes.boobL.getCenter(new THREE.Vector3()).z) : null);
+  const boobRPivot = makePivot(torsoPivot, slotBoxes.boobR, slotBoxes.boobR ? new THREE.Vector3(slotBoxes.boobR.getCenter(new THREE.Vector3()).x, slotBoxes.boobR.max.y - 0.02, slotBoxes.boobR.getCenter(new THREE.Vector3()).z) : null);
+
+  const cheekLPivot = makePivot(hipPivot, slotBoxes.cheekL);
+  const cheekRPivot = makePivot(hipPivot, slotBoxes.cheekR);
+
+  let neckPivot = null;
+  if (slotBoxes.neck) {
+    const nb = slotBoxes.neck;
+    neckPivot = makePivot(torsoPivot, nb, new THREE.Vector3(torsoCenter.x, nb.min.y + 0.02, torsoCenter.z));
+  }
+  const headParent = neckPivot || torsoPivot;
+
   let headPivot = null;
   if (slotBoxes.head) {
     const hb = slotBoxes.head;
-    headPivot = new THREE.Group();
-    torsoPivot.add(headPivot);
-    setPivotWorldPos(headPivot, torsoPivot, new THREE.Vector3(torsoCenter.x, hb.min.y + 0.03, torsoCenter.z));
+    headPivot = makePivot(headParent, hb, new THREE.Vector3(torsoCenter.x, hb.min.y + 0.03, torsoCenter.z));
   }
+  const hairParent = headPivot || headParent;
 
-  let curvesPivot = null;
-  if (slotBoxes.curves) {
-    const cc = slotBoxes.curves.getCenter(new THREE.Vector3());
-    curvesPivot = new THREE.Group();
-    torsoPivot.add(curvesPivot);
-    setPivotWorldPos(curvesPivot, torsoPivot, cc);
-    curvesPivot.userData.basePos = curvesPivot.position.clone();
+  let hairPivot = null;
+  if (slotBoxes.hair) {
+    const hb = slotBoxes.hair;
+    const hc = hb.getCenter(new THREE.Vector3());
+    hairPivot = makePivot(hairParent, hb, new THREE.Vector3(hc.x, hb.max.y - 0.04, hc.z));
+  }
+  let hairBackPivot = null;
+  if (slotBoxes.hairBack) {
+    const hb = slotBoxes.hairBack;
+    const hc = hb.getCenter(new THREE.Vector3());
+    hairBackPivot = makePivot(hairParent, hb, new THREE.Vector3(hc.x, hb.max.y - 0.04, hc.z));
   }
 
   const makeArm = (armSlot, forearmSlot, sideSign) => {
@@ -186,20 +227,15 @@ function buildProceduralRig(gltfScene, targetHeight, headRotY = 0, modelRotY = 0
     const fb = slotBoxes[forearmSlot];
     if (!ab && !fb) return { arm: null, forearm: null };
     const box = ab || fb;
-    const armPivot = new THREE.Group();
     const shoulderX = sideSign > 0
       ? Math.max(box.min.x + 0.05, 0.14 * H)
       : Math.min(box.max.x - 0.05, -0.14 * H);
     const shoulderY = Math.min(box.max.y - 0.05, torsoCenter.y + 0.22 * H);
-    torsoPivot.add(armPivot);
-    setPivotWorldPos(armPivot, torsoPivot, new THREE.Vector3(shoulderX, shoulderY, torsoCenter.z));
-
+    const armPivot = makePivot(torsoPivot, box, new THREE.Vector3(shoulderX, shoulderY, torsoCenter.z));
     let forearmPivot = null;
     if (fb) {
       const fc = fb.getCenter(new THREE.Vector3());
-      forearmPivot = new THREE.Group();
-      armPivot.add(forearmPivot);
-      setPivotWorldPos(forearmPivot, armPivot, new THREE.Vector3(fc.x, fb.max.y - 0.03, torsoCenter.z));
+      forearmPivot = makePivot(armPivot, fb, new THREE.Vector3(fc.x, fb.max.y - 0.03, torsoCenter.z));
     }
     return { arm: armPivot, forearm: forearmPivot };
   };
@@ -207,32 +243,36 @@ function buildProceduralRig(gltfScene, targetHeight, headRotY = 0, modelRotY = 0
   const { arm: armLPivot, forearm: forearmLPivot } = makeArm('armL', 'forearmL', +1);
   const { arm: armRPivot, forearm: forearmRPivot } = makeArm('armR', 'forearmR', -1);
 
-  const makeLeg = (legSlot, shinSlot, defaultX) => {
+  const makeLeg = (legSlot, kneeSlot, shinSlot, curvesSlot, defaultX) => {
     const lb = slotBoxes[legSlot];
+    const kb = slotBoxes[kneeSlot];
     const sb = slotBoxes[shinSlot];
-    if (!lb && !sb) return { leg: null, shin: null };
-    const topBox = lb || sb;
+    const cb = slotBoxes[curvesSlot];
+    if (!lb && !sb && !kb && !cb) return { leg: null, knee: null, shin: null, curves: null };
+    const topBox = lb || cb || kb || sb;
     const lc = topBox.getCenter(new THREE.Vector3());
-    const legPivot = new THREE.Group();
-    pelvisPivot.add(legPivot);
-    setPivotWorldPos(
-      legPivot,
-      pelvisPivot,
-      new THREE.Vector3(lb ? lc.x : defaultX, topBox.max.y - 0.02, torsoCenter.z)
-    );
+    const legPivot = makePivot(pelvisPivot, topBox, new THREE.Vector3(lb ? lc.x : defaultX, topBox.max.y - 0.02, torsoCenter.z));
 
+    let kneePivot = null;
+    if (kb) {
+      const kc = kb.getCenter(new THREE.Vector3());
+      kneePivot = makePivot(legPivot, kb, new THREE.Vector3(kc.x, kc.y, torsoCenter.z));
+    }
     let shinPivot = null;
     if (sb) {
       const sc = sb.getCenter(new THREE.Vector3());
-      shinPivot = new THREE.Group();
-      legPivot.add(shinPivot);
-      setPivotWorldPos(shinPivot, legPivot, new THREE.Vector3(sc.x, sb.max.y - 0.02, torsoCenter.z));
+      shinPivot = makePivot(legPivot, sb, new THREE.Vector3(sc.x, sb.max.y - 0.02, torsoCenter.z));
     }
-    return { leg: legPivot, shin: shinPivot };
+    let curvesPivot = null;
+    if (cb) {
+      curvesPivot = makePivot(legPivot, cb);
+      curvesPivot.userData.basePos = curvesPivot.position.clone();
+    }
+    return { leg: legPivot, knee: kneePivot, shin: shinPivot, curves: curvesPivot };
   };
 
-  const { leg: legLPivot, shin: shinLPivot } = makeLeg('legL', 'shinL', 0.12 * H);
-  const { leg: legRPivot, shin: shinRPivot } = makeLeg('legR', 'shinR', -0.12 * H);
+  const { leg: legLPivot, knee: kneeLPivot, shin: shinLPivot, curves: curvesLPivot } = makeLeg('legL', 'kneeL', 'shinL', 'curvesL', 0.12 * H);
+  const { leg: legRPivot, knee: kneeRPivot, shin: shinRPivot, curves: curvesRPivot } = makeLeg('legR', 'kneeR', 'shinR', 'curvesR', -0.12 * H);
 
   rigRoot.updateMatrixWorld(true);
 
@@ -244,16 +284,30 @@ function buildProceduralRig(gltfScene, targetHeight, headRotY = 0, modelRotY = 0
 
   const slotTargets = {
     torso: torsoPivot,
+    hip: hipPivot,
+    hipbend: hipbendPivot,
+    upperBodyL: upperBodyLPivot || torsoPivot,
+    upperBodyR: upperBodyRPivot || torsoPivot,
+    boobL: boobLPivot || torsoPivot,
+    boobR: boobRPivot || torsoPivot,
+    cheekL: cheekLPivot || hipPivot,
+    cheekR: cheekRPivot || hipPivot,
+    neck: neckPivot || torsoPivot,
     head: headOffsetGroup || headPivot || torsoPivot,
-    curves: curvesPivot || torsoPivot,
+    hair: hairPivot || headOffsetGroup || headPivot || torsoPivot,
+    hairBack: hairBackPivot || headOffsetGroup || headPivot || torsoPivot,
     armL: armLPivot || torsoPivot,
     armR: armRPivot || torsoPivot,
     forearmL: forearmLPivot || armLPivot || torsoPivot,
     forearmR: forearmRPivot || armRPivot || torsoPivot,
     legL: legLPivot || pelvisPivot,
     legR: legRPivot || pelvisPivot,
+    kneeL: kneeLPivot || legLPivot || pelvisPivot,
+    kneeR: kneeRPivot || legRPivot || pelvisPivot,
     shinL: shinLPivot || legLPivot || pelvisPivot,
-    shinR: shinRPivot || legRPivot || pelvisPivot
+    shinR: shinRPivot || legRPivot || pelvisPivot,
+    curvesL: curvesLPivot || legLPivot || pelvisPivot,
+    curvesR: curvesRPivot || legRPivot || pelvisPivot
   };
 
   for (const item of meshes) {
@@ -268,17 +322,32 @@ function buildProceduralRig(gltfScene, targetHeight, headRotY = 0, modelRotY = 0
   return {
     root: rigRoot,
     pelvis: pelvisPivot,
+    hip: hipPivot,
+    hipbend: hipbendPivot,
     torso: torsoPivot,
+    upperBodyL: upperBodyLPivot,
+    upperBodyR: upperBodyRPivot,
+    boobL: boobLPivot,
+    boobR: boobRPivot,
+    cheekL: cheekLPivot,
+    cheekR: cheekRPivot,
+    neck: neckPivot,
     head: headPivot,
-    curves: curvesPivot,
+    hair: hairPivot,
+    hairBack: hairBackPivot,
     armL: armLPivot,
     armR: armRPivot,
     forearmL: forearmLPivot,
     forearmR: forearmRPivot,
     legL: legLPivot,
     legR: legRPivot,
+    kneeL: kneeLPivot,
+    kneeR: kneeRPivot,
     shinL: shinLPivot,
     shinR: shinRPivot,
+    curvesL: curvesLPivot,
+    curvesR: curvesRPivot,
+    expr,
     stats: {
       totalMeshes: meshes.length,
       namedCount,
@@ -320,7 +389,11 @@ export let loadedCount = 0;
 const gltfLoader = new GLTFLoader();
 const hooks = {
   onStatusChange: () => {},
-  onChargeExtinguisher: () => {}
+  onChargeExtinguisher: () => {},
+  onResetExtinguisher: () => {},
+  getExtinguisherCharge: () => 999,
+  onCleaningStart: () => {},
+  onCleaningEnd: () => {}
 };
 
 export function setEntityHooks(newHooks) {
@@ -331,7 +404,8 @@ export function applyModelFacing() {
   const flip = settings.flipModelFacing ? Math.PI : 0;
   for (const w of walkers) {
     if (w.modelWrapper) {
-      w.modelWrapper.rotation.y = w.basePivotRotY + flip;
+      const sleepFlip = (w.sleepingBed && w.sleepPose === 'front') ? Math.PI : 0;
+      w.modelWrapper.rotation.y = w.basePivotRotY + flip + sleepFlip;
     }
   }
 }
@@ -374,6 +448,7 @@ export function initWalkers() {
       waitTimer: 0.5,
       following: false,
       sleepingBed: null,
+      sleepPose: 'back',
       bondPoints: 0,
       bondLevel: 1,
       talkCooldown: 0,
@@ -382,8 +457,29 @@ export function initWalkers() {
       petAnimTimer: 0,
       coolAnimTimer: 0,
       talkNodTimer: 0,
+      isTalking: false,
+      forcedAnim: null,
+      forcedAnimTimer: 0,
       detourAngle: 0,
-      detourTimer: 0
+      detourTimer: 0,
+      // Fire & Ice ритуал — фазы
+      cleaningArm: false,
+      cleaningPhase: null,
+      cleaningTimer: 0,
+      cleaningKneelTimer: 0,
+      cleaningPullingTimer: 0,
+      cleaningCooldownTimer: 0,
+      cleaningProgress: 0,
+      cleaningBurnLevel: 0,
+      cleaningCharge: 0,
+      cleaningThrustCount: 0,
+      cleaningThrustAnimTimer: 0,
+      cleaningChewTimer: 0,
+      cleaningPainTimer: 0,
+      cleaningFxTimer: 0,
+      cleaningTargetPos: null,
+      cleaningApproachTimer: 0,
+      lockedPlayerYaw: undefined
     };
     walkers.push(walker);
 
@@ -409,184 +505,249 @@ export function initWalkers() {
   });
 }
 
-function updateNpcProceduralAnimation(w, dt) {
-  const rig = w.rig;
-  if (!rig) return;
-  const basePelvisY = rig.pelvis.userData.baseY || 0.95;
-
-  if (!settings.npcAnimations) {
-    w.animState = 'static (выкл)';
-    rig.pelvis.position.y = dampValue(rig.pelvis.position.y, basePelvisY, 12, dt);
-    dampRot(rig.pelvis, 0, 0, 0, 12, dt);
-    dampRot(rig.torso, 0, 0, 0, 12, dt);
-    dampRot(rig.head, 0, 0, 0, 12, dt);
-    dampRot(rig.armL, 0, 0, 0, 12, dt);
-    dampRot(rig.armR, 0, 0, 0, 12, dt);
-    dampRot(rig.forearmL, 0, 0, 0, 12, dt);
-    dampRot(rig.forearmR, 0, 0, 0, 12, dt);
-    dampRot(rig.legL, 0, 0, 0, 12, dt);
-    dampRot(rig.legR, 0, 0, 0, 12, dt);
-    dampRot(rig.shinL, 0, 0, 0, 12, dt);
-    dampRot(rig.shinR, 0, 0, 0, 12, dt);
-    if (rig.curves && rig.curves.userData.basePos) {
-      rig.curves.position.y = dampValue(rig.curves.position.y, rig.curves.userData.basePos.y, 12, dt);
-    }
-    return;
-  }
-
-  const spd = settings.animSpeed;
-  const amp = settings.animIntensity;
-  w.idlePhase += dt * spd;
-  if (w.petAnimTimer > 0) w.petAnimTimer = Math.max(0, w.petAnimTimer - dt);
-  if (w.coolAnimTimer > 0) w.coolAnimTimer = Math.max(0, w.coolAnimTimer - dt);
-  if (w.talkNodTimer > 0) w.talkNodTimer = Math.max(0, w.talkNodTimer - dt);
-
-  if (w.sleepingBed) {
-    w.animState = 'sleep';
-    const reactOn = settings.animReactions;
-    const breath = (reactOn && settings.animTorsoBreath) ? Math.sin(w.idlePhase * 1.4) * 0.03 * amp : 0;
-    rig.pelvis.position.y = dampValue(rig.pelvis.position.y, basePelvisY, 10, dt);
-    dampRot(rig.pelvis, 0, 0, 0, 10, dt);
-    dampRot(rig.torso, breath, 0, 0, 8, dt);
-    dampRot(rig.head, reactOn ? 0.06 * amp : 0, 0, reactOn ? 0.14 * amp : 0, 8, dt);
-    dampRot(rig.armL, 0, 0, reactOn ? 0.08 * amp : 0, 8, dt);
-    dampRot(rig.armR, 0, 0, reactOn ? -0.08 * amp : 0, 8, dt);
-    dampRot(rig.forearmL, 0, 0, 0, 8, dt);
-    dampRot(rig.forearmR, 0, 0, 0, 8, dt);
-    dampRot(rig.legL, 0, 0, 0, 8, dt);
-    dampRot(rig.legR, 0, 0, 0, 8, dt);
-    dampRot(rig.shinL, reactOn ? 0.05 * amp : 0, 0, 0, 8, dt);
-    dampRot(rig.shinR, reactOn ? 0.05 * amp : 0, 0, 0, 8, dt);
-    return;
-  }
-
-  const moveFactor = THREE.MathUtils.clamp(w.moveSpeed / 3.1, 0, 1);
-  if (moveFactor > 0.08) w.walkPhase += w.moveSpeed * dt * 2.9 * spd;
-  const distToPlayer = w.pivot.position.distanceTo(camera.position);
-
-  if (w.coolAnimTimer > 0 && settings.animReactions) w.animState = 'cool-react';
-  else if (w.petAnimTimer > 0 && settings.animReactions) w.animState = 'pet-happy';
-  else if (moveFactor > 0.12) w.animState = w.following ? 'follow-walk' : 'walk';
-  else w.animState = 'idle';
-
-  let petBounce = 0;
-  let petTilt = 0;
-  let coolLean = 0;
-  let coolShiver = 0;
-  if (settings.animReactions) {
-    if (w.petAnimTimer > 0) {
-      const p = w.petAnimTimer;
-      petBounce = Math.abs(Math.sin(p * 14)) * 0.11 * amp * Math.min(1, p * 2);
-      petTilt = Math.sin(p * 12) * 0.14 * amp;
-    }
-    if (w.coolAnimTimer > 0) {
-      const c = w.coolAnimTimer;
-      coolLean = -0.18 * amp * Math.min(1, c * 2);
-      coolShiver = Math.sin(c * 38) * 0.09 * amp * Math.min(1, c * 2);
-    }
-  }
-
-  let stride = 0;
-  if (settings.animWalkLegs) {
-    stride = Math.sin(w.walkPhase) * 0.56 * moveFactor * amp;
-    const kneeL = Math.max(0, Math.cos(w.walkPhase)) * 0.54 * moveFactor * amp + 0.03 * (1 - moveFactor);
-    const kneeR = Math.max(0, -Math.cos(w.walkPhase)) * 0.54 * moveFactor * amp + 0.03 * (1 - moveFactor);
-    const walkBob = Math.abs(Math.sin(w.walkPhase)) * 0.055 * moveFactor * amp;
-    const hipSway = Math.sin(w.walkPhase) * 0.035 * moveFactor * amp;
-    const hipYaw = Math.sin(w.walkPhase) * 0.06 * moveFactor * amp;
-    rig.pelvis.position.y = dampValue(rig.pelvis.position.y, basePelvisY + walkBob + petBounce, 16, dt);
-    dampRot(rig.pelvis, 0, hipYaw, hipSway, 14, dt);
-    dampRot(rig.legL, -stride, 0, 0.02 * amp, 15, dt);
-    dampRot(rig.legR, stride, 0, -0.02 * amp, 15, dt);
-    dampRot(rig.shinL, kneeL, 0, 0, 15, dt);
-    dampRot(rig.shinR, kneeR, 0, 0, 15, dt);
-  } else {
-    rig.pelvis.position.y = dampValue(rig.pelvis.position.y, basePelvisY + petBounce, 12, dt);
-    dampRot(rig.pelvis, 0, 0, 0, 12, dt);
-    dampRot(rig.legL, 0, 0, 0, 12, dt);
-    dampRot(rig.legR, 0, 0, 0, 12, dt);
-    dampRot(rig.shinL, 0, 0, 0, 12, dt);
-    dampRot(rig.shinR, 0, 0, 0, 12, dt);
-  }
-
-  if (settings.animTorsoBreath) {
-    const breath = Math.sin(w.idlePhase * 1.85 + w.phaseOffset) * 0.028 * amp;
-    const walkLean = 0.07 * moveFactor * amp;
-    const torsoTwist = -Math.sin(w.walkPhase) * 0.08 * moveFactor * amp;
-    dampRot(rig.torso, breath + walkLean + coolLean, torsoTwist, coolShiver, 12, dt);
-    if (rig.curves && rig.curves.userData.basePos) {
-      const curveBounce = Math.sin(w.walkPhase * 2 - 0.65) * 0.016 * moveFactor * amp + breath * 0.35;
-      rig.curves.position.y = dampValue(rig.curves.position.y, rig.curves.userData.basePos.y + curveBounce, 14, dt);
-      dampRot(rig.curves, -breath * 0.7, 0, 0, 12, dt);
-    }
-  } else {
-    dampRot(rig.torso, coolLean, 0, coolShiver, 12, dt);
-    if (rig.curves && rig.curves.userData.basePos) {
-      rig.curves.position.y = dampValue(rig.curves.position.y, rig.curves.userData.basePos.y, 12, dt);
-      dampRot(rig.curves, 0, 0, 0, 12, dt);
-    }
-  }
-
-  if (settings.animArms) {
-    const idleArm = Math.sin(w.idlePhase * 1.3 + w.phaseOffset) * 0.03 * amp;
-    let armLX = stride * 0.88 + idleArm;
-    let armRX = -stride * 0.88 - idleArm;
-    let armLZ = 0.06 * amp + Math.abs(idleArm) * 0.4;
-    let armRZ = -0.06 * amp - Math.abs(idleArm) * 0.4;
-    if (distToPlayer < 4.5 && moveFactor < 0.15 && w.coolAnimTimer <= 0) {
-      armRX = -0.95 * amp;
-      armRZ = -0.25 * amp + Math.sin(w.idlePhase * 5.2) * 0.18 * amp;
-    }
-    if (w.petAnimTimer > 0 && settings.animReactions) {
-      armLX -= 0.38 * amp * Math.min(1, w.petAnimTimer * 2);
-      armRX -= 0.38 * amp * Math.min(1, w.petAnimTimer * 2);
-    }
-    if (w.coolAnimTimer > 0 && settings.animReactions) {
-      armLX = -0.65 * amp;
-      armRX = -0.65 * amp;
-    }
-    dampRot(rig.armL, armLX, 0, armLZ, 12, dt);
-    dampRot(rig.armR, armRX, 0, armRZ, 12, dt);
-    dampRot(rig.forearmL, -0.18 * amp - Math.max(0, -armLX) * 0.35, 0, 0, 12, dt);
-    dampRot(rig.forearmR, -0.18 * amp - Math.max(0, -armRX) * 0.35, 0, 0, 12, dt);
-  } else {
-    dampRot(rig.armL, 0, 0, 0, 12, dt);
-    dampRot(rig.armR, 0, 0, 0, 12, dt);
-    dampRot(rig.forearmL, 0, 0, 0, 12, dt);
-    dampRot(rig.forearmR, 0, 0, 0, 12, dt);
-  }
-
-  if (settings.animHeadLook) {
-    let headYaw = Math.sin(w.idlePhase * 0.65 + w.phaseOffset) * 0.22 * amp;
-    let headPitch = Math.sin(w.idlePhase * 1.1) * 0.04 * amp;
-    if (distToPlayer < 8.5) {
-      const toPlayer = new THREE.Vector3().subVectors(camera.position, w.pivot.position);
-      const targetWorldYaw = Math.atan2(toPlayer.x, toPlayer.z);
-      const modelFacing = w.pivot.rotation.y + w.modelWrapper.rotation.y;
-      let relYaw = targetWorldYaw - modelFacing;
-      while (relYaw > Math.PI) relYaw -= Math.PI * 2;
-      while (relYaw < -Math.PI) relYaw += Math.PI * 2;
-      headYaw = THREE.MathUtils.clamp(relYaw, -0.78, 0.78);
-      const dy = camera.position.y - (w.height * 0.84);
-      const horiz = Math.hypot(toPlayer.x, toPlayer.z);
-      headPitch = THREE.MathUtils.clamp(-Math.atan2(dy, Math.max(horiz, 0.5)), -0.35, 0.35);
-    }
-    const talkNod = (w.talkNodTimer > 0 && settings.animReactions)
-      ? Math.sin(w.talkNodTimer * 14) * 0.16 * amp
-      : 0;
-    dampRot(rig.head, headPitch + talkNod, headYaw, petTilt, 9, dt);
-  } else {
-    dampRot(rig.head, 0, 0, petTilt, 10, dt);
-  }
+// ==================== FIRE & ICE RITUAL ====================
+export function getCleaningWalker() {
+  return walkers.find((w) => w.cleaningArm) || null;
 }
 
+export function isAnyNpcCleaning() {
+  return walkers.some((w) => w.cleaningArm);
+}
+
+export function startArmCleaning(w) {
+  if (!settings.mutationThirdArm) {
+    showToast('Третья рука-мутация отключена в настройках');
+    return false;
+  }
+  if (!w || w.cleaningArm) return false;
+  if (w.sleepingBed) wakeNpcFromBed(w);
+
+  // Сброс всех полей ритуала
+  w.cleaningArm = true;
+  w.cleaningPhase = 'approaching';
+  w.cleaningTimer = 0;
+  w.cleaningKneelTimer = 0;
+  w.cleaningPullingTimer = 0;
+  w.cleaningCooldownTimer = 0;
+  w.cleaningProgress = 0;
+  w.cleaningBurnLevel = 0;
+  w.cleaningCharge = 0;
+  w.cleaningThrustCount = 0;
+  w.cleaningThrustAnimTimer = 0;
+  w.cleaningChewTimer = 0;
+  w.cleaningPainTimer = 0;
+  w.cleaningFxTimer = 0;
+  w.cleaningApproachTimer = 0;
+  w.isTalking = false;
+  w.following = false;
+  w.moveSpeed = 0;
+  w.forcedAnim = null;
+  w.forcedAnimTimer = 0;
+
+  // Сброс огнетушителя в 0
+  hooks.onResetExtinguisher();
+
+  // Целевая точка: RITUAL_APPROACH_DIST м впереди игрока (по горизонтали)
+  const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  const yaw = euler.y;
+  const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  let targetDist = RITUAL_APPROACH_DIST;
+  // Понижаем дистанцию, если впереди стена/препятствие
+  for (let i = 0; i < 6; i++) {
+    const testPos = camera.position.clone().addScaledVector(fwd, targetDist);
+    if (!isBlockedAt(testPos.x, 0, testPos.z, RITUAL_APPROACH_RADIUS + 0.03, 1.9)) break;
+    targetDist = Math.max(RITUAL_APPROACH_MIN_DIST, targetDist - 0.15);
+  }
+  w.cleaningTargetPos = camera.position.clone().addScaledVector(fwd, targetDist);
+  w.cleaningTargetPos.y = 0;
+
+  // Блокируем поворот камеры игрока
+  w.lockedPlayerYaw = yaw;
+
+  hooks.onCleaningStart();
+  showToast(`${w.name} подходит для ритуала...`);
+  hooks.onStatusChange();
+  return true;
+}
+
+export function ritualThrust(w) {
+  if (!w || !w.cleaningArm || w.cleaningPhase !== 'thrusting') return false;
+  if (w.cleaningThrustAnimTimer > 0) return false;
+  if (w.cleaningCharge >= 500) return false;
+
+  w.cleaningCharge = Math.min(500, w.cleaningCharge + 10);
+  w.cleaningThrustCount++;
+  w.cleaningThrustAnimTimer = THRUST_CONFIG.duration;
+
+  hooks.onChargeExtinguisher(10);
+  playPetSound();
+
+  if (w.cleaningCharge >= 500) {
+    w.cleaningPhase = 'releasing';
+    showToast(`${w.name}: Огнетушитель полон! Удерживай [Q] чтобы выпустить всё!`);
+  }
+  hooks.onStatusChange();
+  return true;
+}
+
+export function stopArmCleaning(w, completed = false) {
+  if (!w || !w.cleaningArm) return;
+  w.cleaningArm = false;
+  w.cleaningPhase = null;
+  w.cleaningTimer = 0;
+  w.cleaningKneelTimer = 0;
+  w.cleaningPullingTimer = 0;
+  w.cleaningCooldownTimer = 0;
+  w.cleaningProgress = 0;
+  w.cleaningBurnLevel = 0;
+  w.cleaningCharge = 0;
+  w.cleaningThrustCount = 0;
+  w.cleaningThrustAnimTimer = 0;
+  w.cleaningChewTimer = 0;
+  w.cleaningPainTimer = 0;
+  w.cleaningFxTimer = 0;
+  w.cleaningTargetPos = null;
+  w.cleaningApproachTimer = 0;
+  w.lockedPlayerYaw = undefined;
+
+  hooks.onCleaningEnd();
+
+  if (completed) {
+    showToast(`${w.name}: ритуал завершён! +80 дружбы`);
+    addBondPoints(w, 80, 'ритуал завершён! +80 дружбы');
+  } else {
+    showToast(`${w.name} прекратил(а) очистку`);
+  }
+  hooks.onStatusChange();
+}
+
+// ==================== AI NPC ====================
 export function updateWalkersAI(dt) {
   for (const w of walkers) {
     if (w.talkCooldown > 0) w.talkCooldown -= dt;
     if (w.petSoundCooldown > 0) w.petSoundCooldown -= dt;
     if (w.coolCooldown > 0) w.coolCooldown -= dt;
 
-    if (!w.sleepingBed) {
+    if (w.cleaningArm) {
+      // ========== РИТУАЛ FIRE & ICE (фазы) ==========
+      w.moveSpeed = 0;
+      w.cleaningTimer += dt;
+      if (w.cleaningThrustAnimTimer > 0) w.cleaningThrustAnimTimer -= dt;
+
+      const cdx = camera.position.x - w.pivot.position.x;
+      const cdz = camera.position.z - w.pivot.position.z;
+      const distToPlayer = Math.hypot(cdx, cdz);
+
+      const facePlayer = (speed = 8) => {
+        if (distToPlayer > 0.15) {
+          const targetYaw = Math.atan2(cdx, cdz);
+          const diff = ((targetYaw - w.pivot.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          w.pivot.rotation.y += diff * Math.min(1, dt * speed);
+        }
+      };
+
+      if (w.cleaningPhase === 'approaching') {
+        w.cleaningApproachTimer += dt;
+        const tx = w.cleaningTargetPos.x - w.pivot.position.x;
+        const tz = w.cleaningTargetPos.z - w.pivot.position.z;
+        const dist = Math.hypot(tx, tz);
+        if (dist > RITUAL_APPROACH_STOP_EPS && w.cleaningApproachTimer < RITUAL_APPROACH_TIMEOUT) {
+          const ang = Math.atan2(tx, tz);
+          // Плавно тормозим у цели
+          const slow = RITUAL_APPROACH_SLOWDOWN;
+          const speedNow = dist < slow
+            ? Math.max(0.8, RITUAL_APPROACH_SPEED * (dist / slow))
+            : RITUAL_APPROACH_SPEED;
+          const step = Math.min(dist, speedNow * dt);
+          const nx = w.pivot.position.x + Math.sin(ang) * step;
+          const nz = w.pivot.position.z + Math.cos(ang) * step;
+          if (!isBlockedAt(nx, 0, nz, RITUAL_APPROACH_RADIUS, 1.9)) {
+            w.pivot.position.x = nx;
+            w.pivot.position.z = nz;
+            w.moveSpeed = speedNow;
+            const diff = ((ang - w.pivot.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            w.pivot.rotation.y += diff * Math.min(1, dt * 8);
+          } else {
+            // Обход препятствия
+            const side = (w.id.charCodeAt(0) % 2 === 0) ? 1 : -1;
+            const altAng = ang + side * Math.PI * 0.45;
+            const n2x = w.pivot.position.x + Math.sin(altAng) * step;
+            const n2z = w.pivot.position.z + Math.cos(altAng) * step;
+            if (!isBlockedAt(n2x, 0, n2z, RITUAL_APPROACH_RADIUS, 1.9)) {
+              w.pivot.position.x = n2x;
+              w.pivot.position.z = n2z;
+              w.moveSpeed = RITUAL_APPROACH_SPEED;
+            }
+          }
+        } else {
+          // Дошли (или таймаут) — переходим к коленям
+          w.cleaningPhase = 'kneeling';
+          w.cleaningTimer = 0;
+          w.cleaningKneelTimer = 0;
+          facePlayer(100);
+          showToast(`${w.name}: встаёт на колени перед тобой...`);
+        }
+      } else if (w.cleaningPhase === 'kneeling') {
+        facePlayer(8);
+        w.cleaningKneelTimer += dt;
+        if (w.cleaningKneelTimer > 1.2) {
+          w.cleaningPhase = 'thrusting';
+          showToast(`${w.name}: готова! Нажимай [Space] — толчок = +10 к огнетушителю!`);
+        }
+      } else if (w.cleaningPhase === 'thrusting') {
+        facePlayer(8);
+        // Периодический звук чавканья
+        w.cleaningChewTimer -= dt;
+        if (w.cleaningChewTimer <= 0) {
+          playChewSound();
+          w.cleaningChewTimer = 0.6 + Math.random() * 0.4;
+        }
+        // Изредка звук "боли"
+        w.cleaningPainTimer -= dt;
+        if (w.cleaningPainTimer <= 0) {
+          playPainSound();
+          w.cleaningPainTimer = 2.5 + Math.random() * 2.0;
+        }
+      } else if (w.cleaningPhase === 'releasing') {
+        facePlayer(8);
+        // Ждём, пока огнетушитель полностью не опустеет (игрок держит Q)
+        const charge = hooks.getExtinguisherCharge();
+        if (charge <= 0.01) {
+          w.cleaningPhase = 'pulling';
+          w.cleaningPullingTimer = 0;
+          showToast(`${w.name}: вытаскиваю руку...`);
+        }
+      } else if (w.cleaningPhase === 'pulling') {
+        facePlayer(8);
+        w.cleaningPullingTimer += dt;
+        if (w.cleaningPullingTimer > 1.5) {
+          w.cleaningPhase = 'cooldown';
+          w.cleaningCooldownTimer = 15.0;
+          showToast(`${w.name}: задержка 15 секунд перед завершением...`);
+        }
+      } else if (w.cleaningPhase === 'cooldown') {
+        facePlayer(4);
+        w.cleaningCooldownTimer -= dt;
+        if (w.cleaningCooldownTimer <= 0) {
+          stopArmCleaning(w, true);
+        }
+      }
+
+      // Прогресс/жжение = заряд / 500
+      w.cleaningProgress = w.cleaningCharge / 500;
+      w.cleaningBurnLevel = w.cleaningCharge / 500;
+    } else if (w.sleepingBed) {
+      w.moveSpeed = 0;
+    } else if (w.isTalking) {
+      w.moveSpeed = 0;
+      const dx = camera.position.x - w.pivot.position.x;
+      const dz = camera.position.z - w.pivot.position.z;
+      if (Math.hypot(dx, dz) > 0.15) {
+        const targetYaw = Math.atan2(dx, dz);
+        const diff = ((targetYaw - w.pivot.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        w.pivot.rotation.y += diff * Math.min(1, dt * 8);
+      }
+    } else {
       let goal = w.targetPos;
       let speed = 2.0;
       if (w.following) {
@@ -644,11 +805,9 @@ export function updateWalkersAI(dt) {
       } else {
         w.moveSpeed = 0;
       }
-    } else {
-      w.moveSpeed = 0;
     }
 
-    updateNpcProceduralAnimation(w, dt);
+    updateNpcAnimations(w, dt);
   }
 }
 
@@ -656,10 +815,10 @@ export function applySoftSeparation() {
   const minSep = 0.95;
   for (let i = 0; i < walkers.length; i++) {
     const a = walkers[i];
-    if (a.sleepingBed) continue;
+    if (a.sleepingBed || a.cleaningArm) continue;
     for (let j = i + 1; j < walkers.length; j++) {
       const b = walkers[j];
-      if (b.sleepingBed) continue;
+      if (b.sleepingBed || b.cleaningArm) continue;
       const dx = a.pivot.position.x - b.pivot.position.x;
       const dz = a.pivot.position.z - b.pivot.position.z;
       const d = Math.hypot(dx, dz);
@@ -676,17 +835,6 @@ export function applySoftSeparation() {
         }
       }
     }
-    const pdx = a.pivot.position.x - camera.position.x;
-    const pdz = a.pivot.position.z - camera.position.z;
-    const pd = Math.hypot(pdx, pdz);
-    if (pd > 0.001 && pd < 0.85) {
-      const push = 0.85 - pd;
-      const nx = pdx / pd, nz = pdz / pd;
-      if (!isBlockedAt(a.pivot.position.x + nx * push, 0, a.pivot.position.z + nz * push, 0.35, 1.9)) {
-        a.pivot.position.x += nx * push;
-        a.pivot.position.z += nz * push;
-      }
-    }
   }
 }
 
@@ -696,6 +844,7 @@ export function addBondPoints(w, pts, reason = '') {
   w.bondLevel = 1 + Math.floor(w.bondPoints / BOND_STEP);
   if (w.bondLevel > oldLevel) {
     playLevelUpSound();
+    triggerNpcAnimation(w, 'level-up', 2.4);
     showToast(`${w.name}: новый уровень дружбы — Ур. ${w.bondLevel}!`);
   } else if (reason) {
     showToast(`${w.name}: ${reason}`);
@@ -719,6 +868,16 @@ export function petWalker(w, amount = BOND_POINTS_PET, extGain = 1.25) {
 }
 
 export function applyCoolHitToWalker(w, hitPoint) {
+  if (w.cleaningArm) {
+    if (w.coolCooldown <= 0) {
+      w.cleaningBurnLevel = Math.max(0, w.cleaningBurnLevel - 0.25);
+      w.coolCooldown = 0.25;
+      spawnSteamBurst(hitPoint || w.pivot.position, 3);
+      playPetSound();
+    }
+    return;
+  }
+
   w.coolAnimTimer = 0.85;
   if (w.coolCooldown <= 0) {
     spawnSteamBurst(hitPoint || w.pivot.position, 6);
@@ -729,14 +888,39 @@ export function applyCoolHitToWalker(w, hitPoint) {
   }
 }
 
-export function putNpcOnBed(w, bed) {
-  if (w.sleepingBed) w.sleepingBed.occupant = null;
-  w.sleepingBed = bed;
-  bed.occupant = w;
-  w.following = false;
-  w.pivot.position.set(bed.sleepPos.x, bed.sleepPos.y + 0.14, bed.sleepPos.z);
+function applyNpcSleepTransform(w) {
+  if (!w.sleepingBed) return;
+  const bed = w.sleepingBed;
+  const yOff = w.sleepPose === 'front' ? 0.17 : 0.14;
+  w.pivot.position.set(bed.sleepPos.x, bed.sleepPos.y + yOff, bed.sleepPos.z);
   w.pivot.rotation.set(-Math.PI / 2, bed.rotY, 0, 'YXZ');
   w.modelWrapper.position.set(0, -1.0, 0);
+  const flip = settings.flipModelFacing ? Math.PI : 0;
+  const sleepFlip = w.sleepPose === 'front' ? Math.PI : 0;
+  w.modelWrapper.rotation.y = w.basePivotRotY + flip + sleepFlip;
+}
+
+export function flipNpcSleepPose(w) {
+  if (!w || !w.sleepingBed) {
+    showToast('NPC не спит на кровати');
+    return false;
+  }
+  w.sleepPose = w.sleepPose === 'front' ? 'back' : 'front';
+  applyNpcSleepTransform(w);
+  const poseText = w.sleepPose === 'back' ? 'на спину (лицом вверх)' : 'на живот (спиной вверх)';
+  showToast(`${w.name} перевёрнута: ${poseText}`);
+  hooks.onStatusChange();
+  return true;
+}
+
+export function putNpcOnBed(w, bed) {
+  if (w.cleaningArm) stopArmCleaning(w);
+  if (w.sleepingBed) w.sleepingBed.occupant = null;
+  w.sleepingBed = bed;
+  w.sleepPose = 'back';
+  bed.occupant = w;
+  w.following = false;
+  applyNpcSleepTransform(w);
   showToast(`${w.name} отдыхает на кровати`);
   hooks.onStatusChange();
 }
@@ -746,8 +930,10 @@ export function wakeNpcFromBed(w) {
   const b = w.sleepingBed;
   b.occupant = null;
   w.sleepingBed = null;
+  w.sleepPose = 'back';
   w.pivot.rotation.set(0, 0, 0, 'YXZ');
   w.modelWrapper.position.set(0, 0, 0);
+  w.modelWrapper.rotation.y = w.basePivotRotY + (settings.flipModelFacing ? Math.PI : 0);
   w.pivot.position.set(b.center.x - 1.2, 0, b.center.z);
   if (isBlockedAt(w.pivot.position.x, 0, w.pivot.position.z)) {
     w.pivot.position.set(b.center.x, 0, b.center.z + 1.6);
@@ -756,7 +942,7 @@ export function wakeNpcFromBed(w) {
   hooks.onStatusChange();
 }
 
-// ==================== ЖИВОТНЫЕ (ОВЦЫ И СВИНЬИ) ====================
+// ==================== ЖИВОТНЫЕ ====================
 export const animals = [];
 const critterGeoCache = {
   sheepBody: new THREE.BoxGeometry(0.95, 0.78, 1.3),

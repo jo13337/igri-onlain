@@ -10,16 +10,16 @@ import {
 } from './world.js';
 import {
   walkers, animals, loadedCount, applyModelFacing,
-  addBondPoints, petWalker, petAnimal, putNpcOnBed, wakeNpcFromBed
+  addBondPoints, petWalker, petAnimal, putNpcOnBed, wakeNpcFromBed, flipNpcSleepPose, triggerNpcAnimation,
+  startArmCleaning, getCleaningWalker, isAnyNpcCleaning
 } from './entities.js';
 import {
-  extinguisher, addExtinguisherCharge, updateExtinguisherHud, playerState
+  extinguisher, addExtinguisherCharge, drawThirdArm, updateExtinguisherHud, playerState
 } from './player.js';
 
 export const dialogueState = { open: false, activeNpc: null };
 export const settingsState = { open: false };
 
-// ==================== ПОИСК ЦЕЛИ И СТОЛКНОВЕНИЯ СТРУИ ====================
 export function findNearestEntityHit(p0, p1, maxT = 1.0) {
   let best = null;
   const segEnd = p0.clone().lerp(p1, maxT);
@@ -70,29 +70,34 @@ export function getLookTarget(maxDist = INTERACT_DIST) {
   let bestScore = -1;
 
   for (const w of walkers) {
-    const targetPt = w.sleepingBed
-      ? w.sleepingBed.sleepPos.clone()
-      : w.pivot.position.clone().add(new THREE.Vector3(0, 1.35, 0));
-    const to = targetPt.sub(camera.position);
-    const dist = to.length();
-    if (dist > maxDist) continue;
-    const dot = to.normalize().dot(dir);
-    if (dot > 0.72) {
-      const score = dot - dist * 0.04;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { type: 'walker', entity: w, dist };
+    const pts = w.sleepingBed
+      ? [w.sleepingBed.sleepPos.clone()]
+      : [
+          w.pivot.position.clone().add(new THREE.Vector3(0, 1.05, 0)),
+          w.pivot.position.clone().add(new THREE.Vector3(0, 1.75, 0))
+        ];
+    for (const targetPt of pts) {
+      const to = targetPt.sub(camera.position);
+      const dist = to.length();
+      if (dist > maxDist + 1.0) continue;
+      const dot = to.normalize().dot(dir);
+      if (dot > 0.6) {
+        const score = dot - dist * 0.04;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { type: 'walker', entity: w, dist };
+        }
       }
     }
   }
 
   for (const a of animals) {
-    const targetPt = a.group.position.clone().add(new THREE.Vector3(0, 0.7, 0));
+    const targetPt = a.group.position.clone().add(new THREE.Vector3(0, 0.65, 0));
     const to = targetPt.sub(camera.position);
     const dist = to.length();
-    if (dist > maxDist) continue;
+    if (dist > maxDist + 1.0) continue;
     const dot = to.normalize().dot(dir);
-    if (dot > 0.78) {
+    if (dot > 0.66) {
       const score = dot - dist * 0.04;
       if (score > bestScore) {
         bestScore = score;
@@ -139,24 +144,27 @@ export function getNearestNpc(maxDist = 4.6) {
 }
 
 export function triggerPetFromLook() {
-  if (!controls.isLocked || dialogueState.open || settingsState.open || playerState.isSleeping) return;
+  if (dialogueState.open || settingsState.open || playerState.isSleeping || isAnyNpcCleaning()) return;
   extinguisher.petTimer = 0.25;
-  const hit = getLookTarget(INTERACT_DIST);
+  const hit = getLookTarget(INTERACT_DIST + 1.0);
   if (!hit) return;
   if (hit.type === 'walker') {
+    drawThirdArm(5.0);
     petWalker(hit.entity, BOND_POINTS_PET, 1.25);
   } else if (hit.type === 'animal') {
+    drawThirdArm(5.0);
     petAnimal(hit.entity);
     addExtinguisherCharge(0.8);
   }
 }
 
-// ==================== ДИАЛОГ ====================
 function renderDialogueContent() {
   const npc = dialogueState.activeNpc;
   if (!npc) return;
 
   document.getElementById('dialogue-npc-name').textContent = npc.name;
+  const avatarEl = document.getElementById('dialogue-npc-avatar');
+  if (avatarEl) avatarEl.textContent = (npc.name || 'N').charAt(0).toUpperCase();
   document.getElementById('dialogue-bond-info').textContent =
     `Дружба: Ур. ${npc.bondLevel} (${Math.floor(npc.bondPoints)} очк.)`;
   document.getElementById('dialogue-text').textContent = npc.lines[npc.lineIdx % npc.lines.length];
@@ -164,9 +172,10 @@ function renderDialogueContent() {
   const optsEl = document.getElementById('dialogue-options');
   optsEl.innerHTML = '';
 
-  const makeBtn = (label, onClick) => {
+  const makeBtn = (label, onClick, extraClass = '') => {
     const btn = document.createElement('button');
     btn.type = 'button';
+    if (extraClass) btn.className = extraClass;
     btn.textContent = label;
     btn.addEventListener('click', onClick);
     optsEl.appendChild(btn);
@@ -189,6 +198,17 @@ function renderDialogueContent() {
     renderDialogueContent();
   });
 
+  if (settings.mutationThirdArm && !npc.cleaningArm) {
+    makeBtn('🔥 Ритуал Fire & Ice Dance', () => {
+      if (!settings.mutationThirdArm) {
+        showToast('Третья рука-мутация отключена');
+        return;
+      }
+      closeDialogue(true);
+      startArmCleaning(npc);
+    });
+  }
+
   makeBtn(npc.following ? 'Отпустить (гулять свободно)' : 'Следовать за мной', () => {
     if (npc.sleepingBed) wakeNpcFromBed(npc);
     npc.following = !npc.following;
@@ -207,11 +227,38 @@ function renderDialogueContent() {
     }
     renderDialogueContent();
   });
+
+  if (npc.sleepingBed) {
+    const flipLabel = npc.sleepPose === 'back'
+      ? 'Перевернуть (спиной вверх)'
+      : 'Перевернуть (лицом вверх)';
+    makeBtn(flipLabel, () => {
+      flipNpcSleepPose(npc);
+      renderDialogueContent();
+    }, 'btn-flip');
+  }
+
+  makeBtn('Помахать (анимация)', () => {
+    triggerNpcAnimation(npc, 'wave', 2.4);
+  });
+
+  makeBtn('Потянуться (анимация)', () => {
+    triggerNpcAnimation(npc, 'stretch', 3.0);
+  });
+
+  makeBtn('Смутиться (анимация)', () => {
+    triggerNpcAnimation(npc, 'shy', 2.8);
+  });
 }
 
 export function openDialogue(w) {
+  if (dialogueState.activeNpc && dialogueState.activeNpc !== w) {
+    dialogueState.activeNpc.isTalking = false;
+  }
   dialogueState.activeNpc = w;
   dialogueState.open = true;
+  w.isTalking = true;
+  w.moveSpeed = 0;
   if (controls.isLocked) controls.unlock();
   renderDialogueContent();
   document.getElementById('dialogue-box').classList.remove('hidden');
@@ -219,6 +266,9 @@ export function openDialogue(w) {
 }
 
 export function closeDialogue(resumeLock = false) {
+  if (dialogueState.activeNpc) {
+    dialogueState.activeNpc.isTalking = false;
+  }
   dialogueState.open = false;
   dialogueState.activeNpc = null;
   document.getElementById('dialogue-box').classList.add('hidden');
@@ -230,12 +280,24 @@ export function initDialogueUI() {
   document.getElementById('btn-dialogue-close').addEventListener('click', () => closeDialogue(true));
 }
 
-// ==================== HUD, ПРИЦЕЛ И ТАБЛИЧКИ ИМЁН ====================
 export function updateStatusHud() {
   const el = document.getElementById('status-content');
   if (!el) return;
   const pills = walkers.map((w) => {
-    const st = w.sleepingBed ? 'спит' : (w.following ? 'рядом' : 'гуляет');
+    let st;
+    if (w.cleaningArm) {
+      if (w.cleaningPhase === 'approaching') st = 'подходит...';
+      else if (w.cleaningPhase === 'kneeling') st = 'на коленях...';
+      else if (w.cleaningPhase === 'thrusting') st = `ритуал: ${w.cleaningCharge}/500`;
+      else if (w.cleaningPhase === 'releasing') st = 'выпускает...';
+      else if (w.cleaningPhase === 'pulling') st = 'вытаскивает...';
+      else if (w.cleaningPhase === 'cooldown') st = `задержка ${Math.ceil(w.cleaningCooldownTimer)}с`;
+      else st = 'ритуал';
+    } else if (w.sleepingBed) {
+      st = w.sleepPose === 'front' ? 'спит на животе' : 'спит на спине';
+    } else {
+      st = w.following ? 'рядом' : 'гуляет';
+    }
     return `<span class="bond-pill">${w.name}: Ур.${w.bondLevel} (${st})</span>`;
   }).join('');
   const animTag = settings.npcAnimations ? 'Анимации: ВКЛ' : 'Анимации: ВЫКЛ';
@@ -260,9 +322,7 @@ export function updateRigDebugHud() {
   }).join('\n\n');
 }
 
-export function updateLockHint() {
-  // Оверлей захвата мыши отключён
-}
+export function updateLockHint() {}
 
 export function updatePromptAndCrosshair() {
   const ch = document.getElementById('crosshair');
@@ -282,12 +342,40 @@ export function updatePromptAndCrosshair() {
     return;
   }
 
+  // Приоритет — ритуал Fire & Ice (по фазам)
+  const cleaningW = getCleaningWalker();
+  if (cleaningW) {
+    ch.classList.remove('active');
+    let text = '';
+    const phase = cleaningW.cleaningPhase;
+    if (phase === 'approaching') {
+      text = `${cleaningW.name} подходит...`;
+    } else if (phase === 'kneeling') {
+      text = `${cleaningW.name} встаёт на колени...`;
+    } else if (phase === 'thrusting') {
+      const charge = Math.round(cleaningW.cleaningCharge);
+      const remaining = 50 - cleaningW.cleaningThrustCount;
+      text = `Заряд: ${charge}/500 · [Space] Толчок (+10) · Осталось толчков: ${remaining}`;
+    } else if (phase === 'releasing') {
+      text = `Удерживай [Q] чтобы выпустить весь огнетушитель!`;
+    } else if (phase === 'pulling') {
+      text = `${cleaningW.name} вытаскивает руку...`;
+    } else if (phase === 'cooldown') {
+      text = `Задержка перед завершением: ${Math.ceil(cleaningW.cleaningCooldownTimer)}с`;
+    }
+    pr.textContent = text;
+    pr.classList.remove('hidden');
+    return;
+  }
+
   const hit = getLookTarget(INTERACT_DIST);
   if (hit) {
     ch.classList.add('active');
     if (hit.type === 'walker') {
       const w = hit.entity;
-      pr.textContent = `${w.name} — [ЛКМ] Погладить · [E] Диалог · [F] Следовать · [B] Кровать`;
+      pr.textContent = w.sleepingBed
+        ? `${w.name} — [ЛКМ] Погладить · [E] Диалог · [V] Перевернуть · [B] Поднять`
+        : `${w.name} — [ЛКМ] Погладить · [E] Диалог · [F] Следовать · [B] Кровать`;
     } else if (hit.type === 'animal') {
       pr.textContent = `${hit.entity.name} — [ЛКМ] Погладить`;
     } else if (hit.type === 'bed') {
@@ -331,7 +419,6 @@ export function updateNameplates() {
   }
 }
 
-// ==================== ПАНЕЛЬ НАСТРОЕК ====================
 function syncSettingsUI() {
   document.getElementById('setting-npcAnimations').checked = settings.npcAnimations;
   document.getElementById('setting-animWalkLegs').checked = settings.animWalkLegs;
@@ -339,6 +426,8 @@ function syncSettingsUI() {
   document.getElementById('setting-animTorsoBreath').checked = settings.animTorsoBreath;
   document.getElementById('setting-animHeadLook').checked = settings.animHeadLook;
   document.getElementById('setting-animReactions').checked = settings.animReactions;
+  document.getElementById('setting-animExpressions').checked = settings.animExpressions;
+  document.getElementById('setting-animSecondary').checked = settings.animSecondary;
   document.getElementById('setting-animAnimals').checked = settings.animAnimals;
   document.getElementById('setting-viewBobbing').checked = settings.viewBobbing;
 
@@ -415,6 +504,8 @@ export function initSettingsUI() {
   bindCheck('setting-animTorsoBreath', 'animTorsoBreath');
   bindCheck('setting-animHeadLook', 'animHeadLook');
   bindCheck('setting-animReactions', 'animReactions');
+  bindCheck('setting-animExpressions', 'animExpressions');
+  bindCheck('setting-animSecondary', 'animSecondary');
   bindCheck('setting-animAnimals', 'animAnimals');
   bindCheck('setting-viewBobbing', 'viewBobbing');
   bindCheck('setting-mutationThirdArm', 'mutationThirdArm', updateExtinguisherHud);

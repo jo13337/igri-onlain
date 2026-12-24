@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {
   INTERACT_DIST, settings, saveSettings,
-  scene, camera, renderer, controls, safeLockPointer, showToast, getAudioCtx, updateMasterVolume
+  scene, camera, renderer, controls, safeLockPointer, showToast, getAudioCtx, updateMasterVolume,
+  preloadAllAudio
 } from './engine.js';
 import {
   floaters, spawnSurfaceTrace, updateSurfaceTraces,
@@ -11,11 +12,12 @@ import {
 import {
   initWalkers, initAnimals, setEntityHooks,
   updateWalkersAI, applySoftSeparation, updateAnimals,
-  applyCoolHitToWalker, applyCoolHitToAnimal, putNpcOnBed, wakeNpcFromBed
+  applyCoolHitToWalker, applyCoolHitToAnimal, putNpcOnBed, wakeNpcFromBed, flipNpcSleepPose,
+  stopArmCleaning, getCleaningWalker, isAnyNpcCleaning, ritualThrust
 } from './entities.js';
 import {
   keys, playerState, extinguisher, addExtinguisherCharge,
-  updateExtinguisherHud, togglePlayerSleep, updatePlayer
+  drawThirdArm, updateExtinguisherHud, togglePlayerSleep, updatePlayer
 } from './player.js';
 import {
   dialogueState, settingsState, findNearestEntityHit, getLookTarget, getNearestNpc,
@@ -25,6 +27,7 @@ import {
 } from './interaction.js';
 
 // ==================== ИНИЦИАЛИЗАЦИЯ ====================
+preloadAllAudio();
 buildVillage();
 initAnimals();
 setEntityHooks({
@@ -32,7 +35,21 @@ setEntityHooks({
     updateStatusHud();
     updateRigDebugHud();
   },
-  onChargeExtinguisher: addExtinguisherCharge
+  onChargeExtinguisher: addExtinguisherCharge,
+  onResetExtinguisher: () => {
+    extinguisher.charge = 0;
+    updateExtinguisherHud();
+  },
+  getExtinguisherCharge: () => extinguisher.charge,
+  onCleaningStart: () => {
+    drawThirdArm(999);
+    playerState.thrustAnimTimer = 0;
+  },
+  onCleaningEnd: () => {
+    if (extinguisher.drawTimer > 5) extinguisher.drawTimer = 5;
+    updateExtinguisherHud();
+    playerState.thrustAnimTimer = 0;
+  }
 });
 initWalkers();
 initDialogueUI();
@@ -64,17 +81,21 @@ const resumeLock = () => {
   safeLockPointer();
 };
 
-renderer.domElement.addEventListener('mousedown', (e) => {
+window.addEventListener('mousedown', (e) => {
   if (dialogueState.open || settingsState.open) return;
-  if (!controls.isLocked) {
-    resumeLock();
-    return;
-  }
+  if (isAnyNpcCleaning()) return;
+  if (e.target && e.target.closest && e.target.closest('.modal-panel, .hud-panel, button, input, select')) return;
+  if (!controls.isLocked) resumeLock();
   if (e.button === 0) triggerPetFromLook();
 });
 
 document.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
+    const cw = getCleaningWalker();
+    if (cw) {
+      stopArmCleaning(cw);
+      return;
+    }
     if (dialogueState.open) closeDialogue(false);
     if (settingsState.open) closeSettings(false);
     return;
@@ -86,8 +107,21 @@ document.addEventListener('keydown', (e) => {
   }
   if (dialogueState.open || settingsState.open) return;
 
+  // === Space во время ритуала = ТОЛЧОК ===
+  if (e.code === 'Space' && !e.repeat) {
+    const cw = getCleaningWalker();
+    if (cw && cw.cleaningPhase === 'thrusting') {
+      if (ritualThrust(cw)) {
+        playerState.thrustAnimTimer = 0.4;
+      }
+      return;
+    }
+  }
+
   keys[e.code] = true;
   if (e.repeat) return;
+
+  if (isAnyNpcCleaning()) return;
 
   if (e.code === 'KeyR') {
     togglePlayerSleep(getLookTarget);
@@ -121,6 +155,11 @@ document.addEventListener('keydown', (e) => {
         else showToast('Нет свободных кроватей поблизости');
       }
     }
+  } else if (e.code === 'KeyV') {
+    const look = getLookTarget(INTERACT_DIST);
+    const w = (look && look.type === 'walker') ? look.entity : getNearestNpc(5.5);
+    if (w && w.sleepingBed) flipNpcSleepPose(w);
+    else showToast('Подойдите к спящему NPC, чтобы перевернуть (V)');
   } else if (e.code === 'KeyT') {
     const order = ['day', 'dusk', 'night'];
     const next = order[(order.indexOf(settings.timePreset) + 1) % order.length];

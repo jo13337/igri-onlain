@@ -15,17 +15,12 @@
   </script>
 </head>
 <body>
-  <!-- Затемнение экрана во время сна -->
   <div id="sleep-fade" aria-hidden="true"></div>
-  <!-- Слой 2D-плашек имён над NPC -->
   <div id="nameplates-layer"></div>
-  <!-- Прицел -->
   <div id="crosshair" aria-hidden="true"></div>
-  <!-- Подсказка взаимодействия по центру снизу -->
   <div id="interact-prompt" class="hidden"></div>
-  <!-- Всплывающие уведомления -->
   <div id="toast-container"></div>
-  <!-- Верхний левый HUD: статус NPC и мира -->
+
   <aside id="status-hud" class="hud-panel">
     <div class="hud-title">Деревня: Дженни &amp; Чел</div>
     <div id="status-content">Загрузка деревни...</div>
@@ -38,6 +33,7 @@
       <span><b>ЛКМ</b> — погладить</span>
       <span><b>F</b> — следовать</span>
       <span><b>B</b> — уложить / поднять</span>
+      <span><b>V</b> — перевернуть (сон)</span>
       <span><b>R</b> — лечь спать</span>
       <span><b>Q</b> — огнетушитель</span>
       <span><b>O</b> — настройки</span>
@@ -47,161 +43,84 @@
       <span><b>M</b> — звук</span>
     </div>
   </aside>
-  <!-- Отладочный HUD процедурного рига -->
+
   <aside id="rig-debug-hud" class="hud-panel hidden">
     <div class="hud-title">Rig Debug (jenny.glb / chel.glb)</div>
     <pre id="rig-debug-content"></pre>
   </aside>
-  <!-- Индикатор огнетушителя (внизу справа) -->
+
   <div id="extinguisher-hud" class="hud-panel">
     <div class="extinguisher-header">
       <span>Огнетушитель [Q]</span>
-      <span id="extinguisher-value">0%</span>
+      <span id="extinguisher-value">0 / 500 (0%)</span>
     </div>
     <div class="extinguisher-track">
       <div id="extinguisher-bar" style="width: 0%;"></div>
     </div>
   </div>
-  <!-- Диалоговое окно с NPC -->
+
   <section id="dialogue-box" class="modal-panel hidden" role="dialog" aria-label="Диалог">
     <div class="dialogue-header">
-      <div>
-        <h2 id="dialogue-npc-name">NPC</h2>
-        <span id="dialogue-bond-info" class="badge">Дружба: Ур. 1</span>
+      <div class="header-title-wrap">
+        <div id="dialogue-npc-avatar" class="npc-avatar">Д</div>
+        <div>
+          <h2 id="dialogue-npc-name">NPC</h2>
+          <span id="dialogue-bond-info" class="badge">Дружба: Ур. 1</span>
+        </div>
       </div>
       <button id="btn-dialogue-close" type="button" class="btn-icon" title="Закрыть">✕</button>
     </div>
     <p id="dialogue-text" class="dialogue-text"></p>
     <div id="dialogue-options" class="dialogue-options"></div>
   </section>
-  <!-- Панель настроек (клавиша O) -->
+
   <section id="settings-panel" class="modal-panel hidden" role="dialog" aria-label="Настройки">
     <div class="settings-header">
-      <h2>Настройки</h2>
+      <div>
+        <h2>Настройки</h2>
+        <span class="settings-subtitle">Клавиша O — открыть или закрыть</span>
+      </div>
       <button id="btn-settings-close" type="button" class="btn-icon" title="Закрыть">✕</button>
     </div>
     <div class="settings-tabs" role="tablist">
       <button type="button" class="tab-btn active" data-tab="animations">Анимации</button>
-      <button type="button" class="tab-btn" data-tab="abilities">Способности</button>
-      <button type="button" class="tab-btn" data-tab="graphics">Графика и камера</button>
-      <button type="button" class="tab-btn" data-tab="sound">Звук и модели</button>
+      <button type="button" class="tab-btn" data-tab="abilities">Рука</button>
+      <button type="button" class="tab-btn" data-tab="graphics">Графика</button>
+      <button type="button" class="tab-btn" data-tab="sound">Звук</button>
     </div>
     <div class="settings-body">
-      <!-- Вкладка 1: Анимации -->
       <div class="tab-pane active" data-pane="animations">
-        <label class="setting-row">
-          <span>Процедурные анимации NPC</span>
-          <input type="checkbox" id="setting-npcAnimations" data-setting="npcAnimations" />
-        </label>
-        <label class="setting-row">
-          <span>Анимация ног при ходьбе</span>
-          <input type="checkbox" id="setting-animWalkLegs" data-setting="animWalkLegs" />
-        </label>
-        <label class="setting-row">
-          <span>Анимация рук и предплечий</span>
-          <input type="checkbox" id="setting-animArms" data-setting="animArms" />
-        </label>
-        <label class="setting-row">
-          <span>Дыхание торса и таза</span>
-          <input type="checkbox" id="setting-animTorsoBreath" data-setting="animTorsoBreath" />
-        </label>
-        <label class="setting-row">
-          <span>Поворот головы на игрока</span>
-          <input type="checkbox" id="setting-animHeadLook" data-setting="animHeadLook" />
-        </label>
-        <label class="setting-row">
-          <span>Реакции NPC (радость / пена / сон)</span>
-          <input type="checkbox" id="setting-animReactions" data-setting="animReactions" />
-        </label>
-        <label class="setting-row">
-          <span>Анимация животных (овцы и свиньи)</span>
-          <input type="checkbox" id="setting-animAnimals" data-setting="animAnimals" />
-        </label>
-        <label class="setting-row">
-          <span>Покачивание камеры при ходьбе</span>
-          <input type="checkbox" id="setting-viewBobbing" data-setting="viewBobbing" />
-        </label>
-        <label class="setting-row range-row">
-          <span>Скорость анимаций: <strong id="val-animSpeed">1.0</strong></span>
-          <input type="range" id="setting-animSpeed" data-setting="animSpeed" min="0.5" max="2.0" step="0.05" />
-        </label>
-        <label class="setting-row range-row">
-          <span>Интенсивность анимаций: <strong id="val-animIntensity">1.0</strong></span>
-          <input type="range" id="setting-animIntensity" data-setting="animIntensity" min="0.2" max="1.8" step="0.05" />
-        </label>
+        <label class="setting-row"><span>Процедурные анимации NPC</span><input type="checkbox" id="setting-npcAnimations" data-setting="npcAnimations" /></label>
+        <label class="setting-row"><span>Анимация ног при ходьбе</span><input type="checkbox" id="setting-animWalkLegs" data-setting="animWalkLegs" /></label>
+        <label class="setting-row"><span>Анимация рук и предплечий</span><input type="checkbox" id="setting-animArms" data-setting="animArms" /></label>
+        <label class="setting-row"><span>Дыхание торса и таза</span><input type="checkbox" id="setting-animTorsoBreath" data-setting="animTorsoBreath" /></label>
+        <label class="setting-row"><span>Поворот головы на игрока</span><input type="checkbox" id="setting-animHeadLook" data-setting="animHeadLook" /></label>
+        <label class="setting-row"><span>Реакции NPC (радость / пена / сон)</span><input type="checkbox" id="setting-animReactions" data-setting="animReactions" /></label>
+        <label class="setting-row"><span>Мимика лица (моргание, улыбка, румянец)</span><input type="checkbox" id="setting-animExpressions" data-setting="animExpressions" /></label>
+        <label class="setting-row"><span>Вторичная физика (волосы, корпус, бёдра)</span><input type="checkbox" id="setting-animSecondary" data-setting="animSecondary" /></label>
+        <label class="setting-row"><span>Анимация животных (овцы и свиньи)</span><input type="checkbox" id="setting-animAnimals" data-setting="animAnimals" /></label>
+        <label class="setting-row"><span>Покачивание камеры при ходьбе</span><input type="checkbox" id="setting-viewBobbing" data-setting="viewBobbing" /></label>
+        <label class="setting-row range-row"><span>Скорость анимаций: <strong id="val-animSpeed">1.0</strong></span><input type="range" id="setting-animSpeed" data-setting="animSpeed" min="0.5" max="2.0" step="0.05" /></label>
+        <label class="setting-row range-row"><span>Интенсивность анимаций: <strong id="val-animIntensity">1.0</strong></span><input type="range" id="setting-animIntensity" data-setting="animIntensity" min="0.2" max="1.8" step="0.05" /></label>
       </div>
-      <!-- Вкладка 2: Способности -->
       <div class="tab-pane" data-pane="abilities">
-        <label class="setting-row">
-          <span>Третья рука-мутация (огнетушитель)</span>
-          <input type="checkbox" id="setting-mutationThirdArm" data-setting="mutationThirdArm" />
-        </label>
-        <label class="setting-row range-row">
-          <span>Дальность распыления [Q]: <strong id="val-extinguisherRange">12</strong> м</span>
-          <input type="range" id="setting-extinguisherRange" data-setting="extinguisherRange" min="8" max="18" step="0.5" />
-        </label>
-        <label class="setting-row">
-          <span>Следы пены на поверхностях</span>
-          <input type="checkbox" id="setting-foamTracesEnabled" data-setting="foamTracesEnabled" />
-        </label>
+        <label class="setting-row"><span>Третья рука-мутация (огнетушитель)</span><input type="checkbox" id="setting-mutationThirdArm" data-setting="mutationThirdArm" /></label>
+        <label class="setting-row range-row"><span>Дальность распыления [Q]: <strong id="val-extinguisherRange">12</strong> м</span><input type="range" id="setting-extinguisherRange" data-setting="extinguisherRange" min="8" max="18" step="0.5" /></label>
+        <label class="setting-row"><span>Следы пены на поверхностях</span><input type="checkbox" id="setting-foamTracesEnabled" data-setting="foamTracesEnabled" /></label>
       </div>
-      <!-- Вкладка 3: Графика и камера -->
       <div class="tab-pane" data-pane="graphics">
-        <label class="setting-row range-row">
-          <span>Поле зрения (FOV): <strong id="val-fov">72</strong>°</span>
-          <input type="range" id="setting-fov" data-setting="fov" min="55" max="105" step="1" />
-        </label>
-        <label class="setting-row range-row">
-          <span>Чувствительность мыши: <strong id="val-mouseSensitivity">1.0</strong></span>
-          <input type="range" id="setting-mouseSensitivity" data-setting="mouseSensitivity" min="0.3" max="2.5" step="0.05" />
-        </label>
-        <label class="setting-row">
-          <span>Качество теней</span>
-          <select id="setting-shadowQuality" data-setting="shadowQuality">
-            <option value="high">Высокое</option>
-            <option value="medium">Среднее</option>
-            <option value="off">Выкл</option>
-          </select>
-        </label>
-        <label class="setting-row">
-          <span>Дальность прорисовки</span>
-          <select id="setting-renderDistance" data-setting="renderDistance">
-            <option value="far">Дальняя</option>
-            <option value="medium">Средняя</option>
-            <option value="near">Ближняя</option>
-          </select>
-        </label>
-        <label class="setting-row">
-          <span>Время суток</span>
-          <select id="setting-timePreset" data-setting="timePreset">
-            <option value="day">День</option>
-            <option value="dusk">Закат</option>
-            <option value="night">Ночь</option>
-          </select>
-        </label>
+        <label class="setting-row range-row"><span>Поле зрения (FOV): <strong id="val-fov">72</strong>°</span><input type="range" id="setting-fov" data-setting="fov" min="55" max="105" step="1" /></label>
+        <label class="setting-row range-row"><span>Чувствительность мыши: <strong id="val-mouseSensitivity">1.0</strong></span><input type="range" id="setting-mouseSensitivity" data-setting="mouseSensitivity" min="0.3" max="2.5" step="0.05" /></label>
+        <label class="setting-row"><span>Качество теней</span><select id="setting-shadowQuality" data-setting="shadowQuality"><option value="high">Высокое</option><option value="medium">Среднее</option><option value="off">Выкл</option></select></label>
+        <label class="setting-row"><span>Дальность прорисовки</span><select id="setting-renderDistance" data-setting="renderDistance"><option value="far">Дальняя</option><option value="medium">Средняя</option><option value="near">Ближняя</option></select></label>
+        <label class="setting-row"><span>Время суток</span><select id="setting-timePreset" data-setting="timePreset"><option value="day">День</option><option value="dusk">Закат</option><option value="night">Ночь</option></select></label>
       </div>
-      <!-- Вкладка 4: Звук и модели -->
       <div class="tab-pane" data-pane="sound">
-        <label class="setting-row">
-          <span>Звуковые эффекты</span>
-          <input type="checkbox" id="setting-soundEnabled" data-setting="soundEnabled" />
-        </label>
-        <label class="setting-row range-row">
-          <span>Общая громкость: <strong id="val-masterVolume">0.75</strong></span>
-          <input type="range" id="setting-masterVolume" data-setting="masterVolume" min="0" max="1" step="0.05" />
-        </label>
-        <label class="setting-row">
-          <span>Показывать плашки имён над NPC</span>
-          <input type="checkbox" id="setting-showNameplates" data-setting="showNameplates" />
-        </label>
-        <label class="setting-row">
-          <span>Отладка процедурного рига</span>
-          <input type="checkbox" id="setting-debugRigInfo" data-setting="debugRigInfo" />
-        </label>
-        <label class="setting-row">
-          <span>Развернуть модели NPC на 180°</span>
-          <input type="checkbox" id="setting-flipModelFacing" data-setting="flipModelFacing" />
-        </label>
+        <label class="setting-row"><span>Звуковые эффекты</span><input type="checkbox" id="setting-soundEnabled" data-setting="soundEnabled" /></label>
+        <label class="setting-row range-row"><span>Общая громкость: <strong id="val-masterVolume">0.75</strong></span><input type="range" id="setting-masterVolume" data-setting="masterVolume" min="0" max="1" step="0.05" /></label>
+        <label class="setting-row"><span>Показывать плашки имён над NPC</span><input type="checkbox" id="setting-showNameplates" data-setting="showNameplates" /></label>
+        <label class="setting-row"><span>Отладка процедурного рига</span><input type="checkbox" id="setting-debugRigInfo" data-setting="debugRigInfo" /></label>
+        <label class="setting-row"><span>Развернуть модели NPC на 180°</span><input type="checkbox" id="setting-flipModelFacing" data-setting="flipModelFacing" /></label>
       </div>
     </div>
     <div class="settings-footer">
