@@ -81,8 +81,55 @@ const deviceIds = deviceInputs.map(input=>input.id);
 function selectedDevices() {
   return deviceInputs.filter(input=>input.checked).map(input=>input.value);
 }
+function genreOptions(value) {
+  const list = field('genre-list');
+  const names = [...new Set(games.map(game=>game.genre))].sort((a,b)=>a.localeCompare(b,'ru'));
+  list.replaceChildren(...names.map(name=>new Option(name,name)),new Option('＋ Новый жанр',''));
+  list.value = names.includes(value) ? value : '';
+  showGenre(value || list.value);
+}
+function showGenre(value) {
+  const custom = !field('genre-list').value;
+  field('genre-custom').hidden = !custom;
+  field('rename-genre').disabled = custom;
+  field('genre').required = custom;
+  field('genre').value = value;
+}
+field('genre-list').onchange = () => {
+  showGenre(field('genre-list').value);
+  if (field('genre').required) field('genre').focus();
+  field('genre').dispatchEvent(new Event('input',{bubbles:true}));
+};
+function genreName(value) {
+  const name = value.trim();
+  if (!name || name.length>36 || /^(Все|Избранное)$/i.test(name)) {
+    gamePage('card');
+    throw Error('Введите название жанра до 36 символов, кроме «Все» и «Избранное».');
+  }
+  return name;
+}
+field('rename-genre').onclick = async event => {
+  const old = field('genre-list').value;
+  const input = prompt('Новое название жанра «'+old+'» для всех его игр',old);
+  if (!input || input.trim()===old) return;
+  await submitChanges(event,async()=>{
+    const name = genreName(input);
+    if (games.some(g=>g.genre.toLowerCase()===name.toLowerCase() && g.genre!==old)) throw Error('Жанр с таким названием уже существует.');
+    const next = structuredClone(games);
+    const affected = next.filter(g=>g.genre===old);
+    if (isRestrictedGame({genre:old})!==isRestrictedGame({genre:name})) throw Error('При переименовании сохраните пометку 18+ или NSFW для закрытого жанра. Перенос между разделами делается в карточке игры.');
+    if (!confirm('Переименовать «'+old+'» в «'+name+'» во всех играх ('+affected.length+') и опубликовать?')) throw Error('Переименование отменено.');
+    for (const game of affected) game.genre = name;
+    await commitChanges([{path:'catalog.json',mode:'100644',type:'blob',content:JSON.stringify(next,null,2)+'\n'}],'Переименовать жанр '+old);
+    games = next;
+    field('genre').defaultValue = current()?.genre || '';
+    genreOptions(name);
+    saveGameDraft();
+  });
+};
 function loadGame() {
   selectedGame = field('game').value;
+  field('restore-game').hidden = selectedGame==='new';
   gameNotice(current());
   const devices = gameDevices(current());
   for (const input of deviceInputs) input.defaultChecked = input.checked = devices.includes(input.value);
@@ -90,6 +137,8 @@ function loadGame() {
   for (const key of ['title','description','genre']) {
     field(key).defaultValue = field(key).value = game?.[key] || '';
   }
+  genreOptions(game?.genre || games[0]?.genre || '');
+  field('genre').defaultValue = field('genre').value;
   field('cover').value = '';
   showCover();
   field('isNew').defaultChecked = field('isNew').checked = game?.isNew ?? true;
@@ -113,11 +162,15 @@ function changeSelection(event) {
   const inputs = ['name','caption','html','folder','by-link','link-site','link-url','link-window'];
   if (switchingGame || field('primary').value==='new') inputs.push('primary');
   if (switchingGame) inputs.push('title','description','genre',...deviceIds,'cover','isNew','gameMessage','notifyGame','removeAlert');
-  if (hasEdits(inputs) && !confirm('Отменить несохранённые изменения и переключиться?')) {
+  if (selectedGame!=='new' && hasEdits(inputs) && !confirm('Отменить несохранённые изменения и переключиться?')) {
     select.value = switchingGame ? selectedGame : selectedVersion;
     return;
   }
-  if (switchingGame) { loadGame(); gamePage('card'); }
+  if (switchingGame) {
+    loadGame();
+    gamePage('card');
+    if (!current()) restoreGameDraft();
+  }
   else loadVersion();
 }
 field('game').onchange = changeSelection;
@@ -171,6 +224,7 @@ field('login').onsubmit = async event => {
     field('login').hidden = true;
     field('showGames').click();
     notice('');
+    await restoreGameDraft();
   } catch (error) {
     token = '';
     notice(error.message);
@@ -243,7 +297,7 @@ function gameFiles() {
   }
   const files = [];
   for (const file of field('folder').files) {
-    const parts = file.webkitRelativePath.split('/').slice(1);
+    const parts = (draftPaths.get(file) || file.webkitRelativePath).split('/').slice(1);
     if (!parts.length || parts.some(part=>!part || part==='.' || part==='..' || part.includes('\\'))) {
       throw Error('Некорректный путь файла: '+file.name);
     }
@@ -336,17 +390,22 @@ async function uploadGame(tree,version,game,all) {
 }
 function applyGameAlert(game,version,isNewGame) {
   if (field('notifyGame').checked) {
+    if (game.alert && (isRestrictedGame(game) || game.alert.adult)) {
+      (game.alertHistory ||= []).unshift({...game.alert,adult:true});
+    }
     const prefix = isNewGame ? 'Новая игра!' : 'Обновление игры!';
     game.alert = newAlert(field('gameMessage').value.trim() || prefix+' '+game.title+' — '+version.name);
     game.alert.versionFile = version.file;
+    if (isRestrictedGame(game)) game.alert.adult = true;
   } else if (field('removeAlert').checked) delete game.alert;
 }
 async function publish() {
   const next = structuredClone(games);
   const game = next[field('game').value] || {id:crypto.randomUUID(),versions:[],isNew:true};
   const isNewGame = !next.includes(game);
+  if (isNewGame) saveGameDraft();
   if (game.alert && (field('notifyGame').checked || field('removeAlert').checked)) {
-    const row = [...field('alerts').children].find(r=>r.dataset.game===game.id);
+    const row = [...field('alerts').children].find(r=>r.dataset.game===game.id && !r.dataset.history);
     if (!row || row.querySelector('textarea').value.trim()!==game.alert.text) {
       throw Error('Сначала опубликуйте изменения во «Входящих» или отключите отправку и удаление сообщения об игре.');
     }
@@ -362,6 +421,9 @@ async function publish() {
     game[key] = field(key).value.trim();
     if (!game[key]) { gamePage('card'); throw Error('Заполните название, жанр и описание.'); }
   }
+  game.genre = genreName(game.genre);
+  game.genre = games.find(g=>g.genre.toLowerCase()===game.genre.toLowerCase())?.genre || game.genre;
+  if (isRestrictedGame(current() || {}) && game.alert) game.alert.adult = true;
   const version = game.versions[field('version').value] || {};
   const name = field('name').value.trim();
   renameVersion(game,version,name,true);
@@ -379,13 +441,16 @@ async function publish() {
   const announced = applyDefault(game,version);
   applyGameAlert(game,announced,isNewGame);
   tree.push({path:'catalog.json',mode:'100644',type:'blob',content:JSON.stringify(next,null,2)+'\n'});
-  await commitChanges(tree,'Обновить игру и версии');
+  await commitChanges(tree,'Обновить игру и версии',isNewGame);
+  if (isNewGame) clearGameDraft();
   if (cover) uploadedImages.set(game.cover,cover);
   games = next;
   if (field('notifyGame').checked || field('removeAlert').checked) {
     const box = field('alerts');
-    const row = [...box.children].find(r=>r.dataset.game===game.id);
-    row?.remove();
+    const row = [...box.children].find(r=>r.dataset.game===game.id && !r.dataset.history);
+    if (row && game.alertHistory?.some(item=>item.id===row.original.id)) {
+      row.replaceWith(alertRow({...row.original,adult:true},game,true));
+    } else row?.remove();
     if (game.alert) box.prepend(alertRow(game.alert,game));
     refreshList('alerts',0);
     if (!field('area').querySelector('option[value=alerts]').text.startsWith('✎')) markSections('alerts');
@@ -415,20 +480,24 @@ async function submitChanges(event,saveChanges) {
   finally { form.inert = false; window.scrollTo(0,0); }
 };
 
-async function commitChanges(tree,message) {
+async function commitChanges(tree,message,adding=false) {
   // Не перезаписываем изменения, опубликованные из другой вкладки.
   const latest = (await api('/git/ref/heads/main')).object.sha;
   if (latest!==head) {
-    throw Error('С момента входа сайт обновился. Правки остались в форме. Сверьте их с новой версией в другой вкладке перед повторной публикацией.');
+    const unchanged = adding && JSON.stringify(JSON.parse(await readText('catalog.json',latest)))===JSON.stringify(games)
+      && JSON.stringify(JSON.parse(await readText('content.json',latest)))===JSON.stringify(content);
+    if (!unchanged) {
+      throw Error(adding ? 'Каталог изменился. Проверьте статус черновика, обновите страницу и войдите снова. Проверьте восстановленную игру перед публикацией.' : 'Сайт обновился. Проверьте изменения перед повторной публикацией.');
+    }
   }
-  const base = await api('/git/commits/' + head);
+  const base = await api('/git/commits/' + latest);
   const snapshot = await api('/git/trees',{base_tree:base.tree.sha,tree});
-  const commit = await api('/git/commits',{message,tree:snapshot.sha,parents:[head]});
+  const commit = await api('/git/commits',{message,tree:snapshot.sha,parents:[latest]});
   await api('/git/refs/heads/main',{sha:commit.sha,force:false},'PATCH');
   head = commit.sha;
 }
-async function readText(path) {
-  let file = await api('/contents/' + path + '?ref=' + head);
+async function readText(path,ref=head) {
+  let file = await api('/contents/' + path + '?ref=' + ref);
   if (file.encoding==='none') file = await api('/git/blobs/'+file.sha);
   const bytes = Uint8Array.from(atob(file.content), ch => ch.charCodeAt(0));
   return new TextDecoder().decode(bytes);
@@ -522,14 +591,22 @@ for (const [button,form] of Object.entries(tabs)) {
       field(target).hidden = target!==form;
       field(id).setAttribute('aria-pressed',String(id===button));
     }
+    field('showInbox').setAttribute('aria-pressed','false');
+    if (button==='showContent' && field('area').value==='alerts') {
+      field('area').value = previousArea;
+      showArea();
+    }
     schedulePreview();
   };
 }
+let previousArea = 'news';
 let content;
 let images;
 const uploadedImages = new Map();
 field('showInbox').onclick = () => {
-  field('showContent').click();
+  if (field('area').value!=='alerts') previousArea = field('area').value;
+  field('editor').hidden = field('ad-editor').hidden = true;
+  field('content').hidden = false;
   field('area').value = 'alerts';
   showArea();
   schedulePreview();
@@ -744,14 +821,25 @@ async function saveContent(preview=false) {
       break;
     case 'alerts':
       inboxGames = structuredClone(games);
-      for (const game of inboxGames) delete game.alert;
+      for (const game of inboxGames) {
+        delete game.alert;
+        delete game.alertHistory;
+      }
       next.alerts = [];
       for (const row of field('alerts').children) {
         const text = row.querySelector('textarea').value.trim();
-        const message = row.original.id && row.original.text===text ? row.original : newAlert(text);
         const game = inboxGames.find(g=>g.id===row.dataset.game);
-        if (game) game.alert = {...message,versionFile:row.original.versionFile};
-        else next.alerts.push(message);
+        const adult = row.querySelector('input[type=checkbox]').checked || !!(game && isRestrictedGame(game));
+        const unchanged = row.original.id && row.original.text===text &&
+          (!!row.original.adult===adult || (game && isRestrictedGame(game)));
+        const message = unchanged ? {...row.original} : newAlert(text);
+        if (!adult) delete message.adult;
+        if (adult) message.adult = true;
+        if (game) {
+          message.versionFile = row.original.versionFile;
+          if (row.dataset.history) (game.alertHistory ||= []).push(message);
+          else game.alert = message;
+        } else next.alerts.push(message);
       }
       if (preview) next.previewGames = inboxGames;
       else if (JSON.stringify(inboxGames)!==JSON.stringify(games)) {
@@ -959,12 +1047,16 @@ function linkRow(item) {
 }
 function renderInbox() {
   const messages = (content.alerts || []).map(item=>({item}));
-  for (const game of games) if (game.alert) messages.push({game,item:game.alert});
+  for (const game of games) {
+    if (game.alert) messages.push({game,item:game.alert});
+    for (const item of game.alertHistory || []) messages.push({game,item,history:true});
+  }
   messages.sort((a,b)=>Date.parse(b.item.at)-Date.parse(a.item.at));
-  field('alerts').replaceChildren(...messages.map(({item,game})=>alertRow(item,game)));
+  field('alerts').replaceChildren(...messages.map(({item,game,history})=>alertRow(item,game,history)));
 }
-function alertRow(item,game) {
+function alertRow(item,game,history=false) {
   const row = document.createElement('fieldset');
+  if (history) row.dataset.history = '1';
   if (game) row.dataset.game = game.id;
   const legend = document.createElement('legend');
   legend.textContent = game ? 'Игра • '+game.title : 'Общее объявление';
@@ -973,6 +1065,14 @@ function alertRow(item,game) {
   input.rows = 4;
   input.required = true;
   input.maxLength = 300;
+  if (history) legend.textContent += ' · Архив';
+  const label = document.createElement('label');
+  const onlyAdult = document.createElement('input');
+  onlyAdult.type = 'checkbox';
+  onlyAdult.disabled = !!(game && isRestrictedGame(game));
+  onlyAdult.checked = onlyAdult.disabled || !!item.adult;
+  label.append(onlyAdult,' Только для пользователей с режимом 18+');
+  row.append(label);
   row.original = item;
   const button = document.createElement('button');
   button.type = 'button';
@@ -1182,12 +1282,14 @@ function refreshList(id,index) {
   const picker = field(id+'-pick');
   const selected = Math.max(0,Math.min(index,rows.length-1));
   picker.replaceChildren(...rows.map((row,i)=>{
-    const title = (row.dataset.game ? '🎮 ' : '')+row.querySelector('input,textarea').value.trim().slice(0,65);
+    const prefix = id==='alerts' && row.querySelector('input[type=checkbox]').checked ? '🔞 ' : '';
+    const title = prefix+(row.dataset.game ? '🎮 ' : '')+row.querySelector('input,textarea').value.trim().slice(0,65);
     const date = row.querySelector('.story-date')?.value;
     row.hidden = i!==selected;
     return new Option((i+1)+'. '+([date,title].filter(Boolean).join(' · ') || 'Новая запись'),i);
   }));
   if (!rows.length) picker.add(new Option('Записей пока нет',''));
+  if (id==='alerts') field('empty-alerts').hidden = !!rows.length;
   picker.disabled = !rows.length;
   picker.selectedIndex = selected;
 }
@@ -1198,6 +1300,13 @@ function showText() {
 }
 function showArea() {
   const id = field('area').value;
+  const inbox = id==='alerts';
+  field('area-label').hidden = inbox;
+  if (!field('content').hidden) {
+    for (const button of field('controls').querySelectorAll('button:not(#logout)')) {
+      button.setAttribute('aria-pressed',String(button.id===(inbox?'showInbox':'showContent')));
+    }
+  }
   for (const group of field('content').querySelectorAll('[data-section]')) {
     group.disabled = group.hidden = group.dataset.section!==id;
   }

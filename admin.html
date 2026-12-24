@@ -30,7 +30,7 @@
 <span id="preview-status" role="status"></span>
 <div id="screen" hidden></div></section>
 <form id="content" class="panel" hidden>
-<label>Что редактировать?<select id="area"></select></label>
+<label id="area-label">Что редактировать?<select id="area"></select></label>
 <p id="drafts" hidden></p>
 <small id="format-help">**жирный** · #мигающий#</small>
 <fieldset data-section="SITE" data-title="Название и тексты" hidden disabled>
@@ -49,8 +49,9 @@
 
 </fieldset>
 <fieldset data-section="alerts" data-title="Входящие" hidden disabled>
-<small>🎮 — сообщение со ссылкой на игру. Изменённый текст придёт как новое сообщение.</small>
-<div class="ad-line"><label>Запись<select id="alerts-pick"></select></label><button type="button" id="addAlert">+ Сообщение</button></div><div id="alerts"></div>
+<legend>✉ Входящие</legend>
+<small>🎮 — сообщение игры. 🔞 — только для режима 18+. Ранее опубликованные сообщения доступны после включения режима. Изменённый текст придёт как новое сообщение.</small>
+<div class="ad-line"><label>Запись<select id="alerts-pick"></select></label><button type="button" id="addAlert">+ Сообщение</button></div><div id="alerts"></div><p id="empty-alerts" hidden>Сообщений пока нет. Нажмите «+ Сообщение».</p>
 </fieldset>
 <fieldset data-section="menu" data-title="Меню и ссылки" hidden disabled>
 <div class="ad-line"><label>Запись<select id="links-pick"></select></label><button type="button" id="addLink">+ Пункт</button></div><div id="links"></div><small>@random — случайная игра · #games — каталог · #news — новости · #top10 — топ</small>
@@ -94,6 +95,9 @@
 <div class="publish-actions"><button class="primary">Опубликовать рекламу</button></div>
 </form>
 <form id="editor" class="panel" hidden>
+<div id="game-draft" class="ad-line" hidden><span id="draft-status" role="status"></span>
+<button type="button" id="restore-game">Восстановить</button>
+<button type="button" id="discard-game">Удалить черновик</button></div>
 
 <div class="ad-line"><label>Игра<select id="game"></select></label><button type="button" id="new-game">+ Игра</button></div>
 <label>Версия по умолчанию<select id="primary" aria-describedby="primary-hint"></select></label>
@@ -101,7 +105,10 @@
 <div id="game-nav"><button type="button" data-page="card">Карточка</button><button type="button" data-page="files">Версии и файлы</button><button type="button" data-page="message">Уведомление</button></div>
 <section id="card"><img id="game-cover" alt="Обложка" hidden>
 <label>Название<input id="title" required maxlength="80"></label>
-<label>Жанр<input id="genre" required maxlength="36"></label>
+<div class="ad-line"><label>Жанр<select id="genre-list"></select></label>
+<button type="button" id="rename-genre">Переименовать жанр</button></div>
+<label id="genre-custom" hidden>Новый жанр<input id="genre" maxlength="36"></label>
+<small>Новый жанр появится после публикации игры. Для закрытого жанра добавьте «18+» в название.</small>
 <fieldset id="game-devices"><legend>На чём можно играть</legend></fieldset>
 <label><input id="isNew" type="checkbox"> Показывать значок NEW!</label>
 <label>Описание<textarea id="description" rows="3" maxlength="300" required></textarea></label>
@@ -134,9 +141,10 @@
 </section><section id="message" hidden>
 
 <label>Текст уведомления<input id="gameMessage" maxlength="220" placeholder="Автоматически по названию игры и версии"></label>
+<small>Для игр 18+ сообщение автоматически попадёт только во входящие режима 18+.</small>
 <p id="lastAlert"></p>
 <label id="removeAlertLabel"><input type="checkbox" id="removeAlert"> Убрать прошлое уведомление без отправки нового</label>
 </section>
 <label><input id="notifyGame" type="checkbox"> Сообщить игрокам об обновлении</label>
 <div class="publish-actions"><button type="button" id="next-files">Далее → Версия</button><button class="primary">Опубликовать игру</button></div></form>
-</main><script src="config.js?v=115"></script><script src="portal.js?v=119"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=122"></script><script src="manage.js?v=115"></script></html>
+</main><script src="config.js?v=115"></script><script src="portal.js?v=124"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=124"></script><script src="manage.js?v=124"></script><script src="game-draft.js?v=124"></script></html>

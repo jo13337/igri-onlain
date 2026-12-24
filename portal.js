@@ -38,7 +38,7 @@ function safeLink(url) {
 }
 
 function isRestrictedGame(game) {
-  return /nsfw|18\s*\+/i.test(game.genre);
+  return game.adult === true || /nsfw|18\s*\+/i.test(game.genre);
 }
 
 // Один URL для браузера и сервера голосования в пределах короткого интервала.
@@ -55,6 +55,8 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
   const status = byId('mail-status');
   const supported = !preview && 'Notification' in window && window.isSecureContext;
   let messages = [];
+  let adultMode = preview ? !!content.previewInbox : load('io_adult',false);
+  let latestGames = catalog, latestData = content;
   let checking = false;
   let lastCheck = 0;
 
@@ -82,7 +84,7 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
       const row = document.createElement('div');
       const link = document.createElement('a');
       link.href = item.game ? './?update=' + encodeURIComponent(item.id) + '#play=' + encodeURIComponent(item.game) : './?update=' + encodeURIComponent(item.id);
-      link.textContent = item.text;
+      link.textContent = (item.adult ? '🔞 ' : '') + item.text;
       link.onclick = event => {
         event.preventDefault();
         if (preview) return;
@@ -96,7 +98,7 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
     label();
   }
   async function notify(item) {
-    if (!enabled()) return;
+    if (!enabled() || item.adult) return;
     const sent = load('io_notified',[]);
     if (sent.includes(item.id)) return;
     try {
@@ -110,9 +112,19 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
     }
   }
   function update(games, data, initial) {
-    const hidden = new Set(games.filter(isRestrictedGame).map(game=>game.id));
-    const next = (data.alerts || []).filter(item=>!hidden.has(item.game));
-    for (const game of games) if (game.alert && !hidden.has(game.id)) next.push({...game.alert,game:game.id});
+    latestGames = games;
+    latestData = data;
+    const restricted = new Set(games.filter(isRestrictedGame).map(game=>game.id));
+    const next = [];
+    function add(item,game=item.game) {
+      const adult = item.adult === true || restricted.has(game);
+      if (!adult || adultMode) next.push({...item,game,adult});
+    }
+    for (const item of data.alerts || []) add(item);
+    for (const game of games) {
+      if (game.alert) add(game.alert,game.id);
+      for (const item of game.alertHistory || []) add(item,game.id);
+    }
     next.sort((a,b) => Date.parse(b.at)-Date.parse(a.at));
     if (!initial && JSON.stringify(messages) === JSON.stringify(next)) return;
     const incoming = next.filter(item => !messages.some(old => old.id === item.id));
@@ -120,7 +132,8 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
     render();
     if (!initial && incoming.length) {
       status.textContent = 'Получено сообщение! Откройте входящие.';
-      notify(incoming[0]);
+      const general = incoming.find(item=>!item.adult);
+      if (general) notify(general);
     }
   }
   async function check() {
@@ -170,4 +183,10 @@ function setupInbox(catalog, content, load, save, preview=false, refreshCatalog,
   window.addEventListener('online',check);
   window.addEventListener('focus',check);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); });
+  return active => {
+    if (active===adultMode) return;
+    adultMode = active;
+    update(latestGames,latestData,true);
+    status.textContent = '';
+  };
 }

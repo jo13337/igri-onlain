@@ -35,9 +35,10 @@ async function start() {
     }
   }
   const voting = sharedVoting(catalog,content,()=>{ if (state.sort === 'rate') renderList(); });
-  setupInbox(catalog,content,load,save,isPreview,refreshCatalog,id=>{
-    const game = getGame(id);
+  const setAdultInbox = setupInbox(catalog,content,load,save,isPreview,refreshCatalog,id=>{
+    const game = getGame(id) || restricted.find(g=>g.id===id);
     if (!game) return false;
+    if (isRestrictedGame(game) && !rememberAdult && state.cat!==adult) return false;
     $('mail-toggle').click();
     play(game);
     return true;
@@ -224,7 +225,10 @@ function savedFavorites() {
 }
 var favs = savedFavorites();
 window.addEventListener('storage', event => {
-  if (!isPreview && (!event.key || event.key==='io_adult') && !load('io_adult',false)) hideAdult();
+  if (!isPreview && (!event.key || event.key==='io_adult')) {
+    if (!load('io_adult',false)) hideAdult();
+    else { rememberAdult = true; setAdultInbox(true); renderAll(); }
+  }
   if (event.key && !['io_favs','io_plays'].includes(event.key)) return;
   favs = savedFavorites();
   plays = load('io_plays',{});
@@ -639,6 +643,7 @@ $('adult-toggle').onclick = ()=>{
 };
 function setCat(name) {
   state.cat = name;
+  setAdultInbox?.(rememberAdult || name===adult);
   applyDeviceDefault(name===adult ? restricted : GAMES);
   state.page = 1;
   renderAll();

@@ -66,7 +66,9 @@ async function deleteSelection(whole) {
   }
   if (whole || !games[selectedGame].alert) {
     const list = field('alerts');
-    [...list.children].find(row=>row.dataset.game===game.id)?.remove();
+    for (const row of [...list.children]) {
+      if (row.dataset.game===game.id && (whole || !row.dataset.history)) row.remove();
+    }
     refreshList('alerts',0);
     if (!field('area').querySelector('option[value=alerts]').text.startsWith('✎')) markSections('alerts');
   }
