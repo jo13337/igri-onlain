@@ -134,6 +134,7 @@
             cursor: pointer;
             box-shadow: 4px 4px 0 #000;
             letter-spacing: 1px;
+            transform: rotate(-1.5deg);
         }
 
         #play-btn:hover {
@@ -144,11 +145,13 @@
                 #cc0000 100%
             );
             color: #ffffff;
+            transform: rotate(1.5deg) scale(1.04);
         }
 
         #play-btn:active {
             border-style: inset;
             box-shadow: 1px 1px 0 #000;
+            transform: rotate(0deg) scale(0.99);
         }
 
         #game-stage {
@@ -259,7 +262,7 @@
 
     <script>
         (function () {
-            const GAME_URL = "https://html-classic.itch.zone/html/21670449/index.html?v=1797785421";
+            const GAME_URL = "https://myjuovertime.itch.io/proxy-doll";
             const launcher = document.getElementById("launcher");
             const stage = document.getElementById("game-stage");
             const host = document.getElementById("iframe-host");
@@ -307,7 +310,6 @@
             playBtn.addEventListener("click", mountGame);
             reloadBtn.addEventListener("click", mountGame);
             stopBtn.addEventListener("click", unmountGame);
-            if (location.search === "?play=1") mountGame();
         })();
     </script>
 </body>
