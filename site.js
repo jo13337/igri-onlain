@@ -20,7 +20,10 @@ async function start() {
     return response.json();
   }));
   const makeCard = (game,index) => ({
-    ...game, file:game.versions.find(v=>v.file===game.defaultFile)?.file || game.versions[0].file, cat:game.genre,
+    ...game, file:game.versions.find(v=>v.file===game.defaultFile)?.file || game.versions[0].file,
+    genres:gameGenres(game),
+    cat:[...(isRestrictedGame(game)?['18+']:[]),
+      ...gameGenres(game).map(g=>g.name+(g.subgenres.length?' › '+g.subgenres.join(', '):''))].join(' · '),
     plainTitle:plainText(game.title), plainDesc:plainText(game.description),
     desc:game.description, thumb:game.cover, _i:index
   });
@@ -212,7 +215,7 @@ devicePicker.onchange = () => {
   automaticDevice = false;
   save('io_device',devicePicker.value);
   state.page = 1;
-  renderList(); renderGotd(); renderTop();
+  renderAll();
 };
 var state = {
   cat: "Все", q: "", page: 1, onlyNew: false,
@@ -269,8 +272,12 @@ function refreshCatalog(next,data) {
   });
   catalogJSON = json;
   const validCategory = state.cat===adult ? restricted.length :
-    ['Все','Избранное'].includes(state.cat) || GAMES.some(g=>g.cat===state.cat);
-  if (!validCategory) state.cat='Все';
+    ['Все','Избранное'].includes(state.cat) || catalogPool().some(g=>hasGenre(g,state.cat));
+  if (!validCategory) {
+    state.cat='Все';
+    state.sub=null;
+    setAdultInbox?.(rememberAdult);
+  }
   applyDeviceDefault(state.cat===adult ? restricted : GAMES);
   favs = savedFavorites();
   $('again').hidden = true;
@@ -427,7 +434,7 @@ $("player-full").onclick = async function () {
 };
 function playRandom(e) {
   if (e) e.preventDefault();
-  const pool = devicePicker.value ? filtered().filter(game=>!isRestrictedGame(game) || state.cat===adult) : GAMES;
+  const pool = filtered().filter(game=>!isRestrictedGame(game) || state.cat===adult);
   if (pool.length) play(pool[rnd(pool.length)]);
   else alert('По выбранным фильтрам игр нет.');
 }
@@ -511,12 +518,23 @@ function card(g) {
 }
 
 /* ---------- список игр ---------- */
+function catalogPool() {
+  return rememberAdult ? GAMES.concat(restricted) : GAMES;
+}
+function hasGenre(game,name) {
+  return game.genres.some(genre=>genre.name===name);
+}
+function categoryPool() {
+  if (state.cat===adult) return restricted;
+  const pool = catalogPool();
+  if (state.cat==='Все') return pool;
+  if (state.cat==='Избранное') return pool.filter(g=>favs.includes(g.id));
+  return pool.filter(g=>hasGenre(g,state.cat));
+}
 function filtered() {
   var q = state.q.trim().toLowerCase();
-  const pool = state.cat===adult ? restricted : rememberAdult && state.cat==='Все' ? GAMES.concat(restricted) : GAMES;
-  var list = pool.filter(function (g) {
-    if (state.cat === "Избранное") { if (favs.indexOf(g.id) < 0) return false; }
-    else if (state.cat !== adult && state.cat !== "Все" && g.cat !== state.cat) return false;
+  var list = categoryPool().filter(function (g) {
+    if (state.sub && !g.genres.some(item=>item.name===state.sub.parent && item.subgenres.includes(state.sub.name))) return false;
     if (!matchesDevice(g)) return false;
     if (state.onlyNew && !g.isNew) return false;
     if (q && (g.plainTitle + " " + g.plainDesc + " " + g.cat).toLowerCase().indexOf(q) < 0) return false;
@@ -569,21 +587,52 @@ function renderList() {
 }
 
 /* ---------- вкладки категорий ---------- */
+function renderSubgenres() {
+  const box = $('subgenres');
+  box.replaceChildren();
+  const entries = new Map();
+  for (const game of categoryPool().filter(matchesDevice)) {
+    for (const genre of game.genres) {
+      if (!['Все','Избранное',adult,genre.name].includes(state.cat)) continue;
+      for (const name of genre.subgenres) {
+        const key = JSON.stringify([genre.name,name]);
+        entries.set(key,{parent:genre.name,name,key});
+      }
+    }
+  }
+  if (!entries.has(state.sub?.key)) state.sub = null;
+  box.hidden = !entries.size;
+  if (!entries.size) return;
+  function add(sub,label) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    const active = sub?.key===state.sub?.key;
+    button.className = 'tab'+(active?' on':'');
+    button.setAttribute('aria-pressed',String(active));
+    button.onclick = () => { state.sub=sub; state.page=1; renderSubgenres(); renderList(); };
+    box.append(button);
+  }
+  add(null,'Все поджанры');
+  for (const sub of entries.values()) add(sub,state.cat===sub.parent ? sub.name : sub.parent+' › '+sub.name);
+}
 function renderCats() {
   var tabs = $("tabs"), side = $("catlist");
   tabs.innerHTML = ""; side.innerHTML = "";
   const total = GAMES.length + (rememberAdult ? restricted.length : 0);
   $('total-games').textContent = total;
   $('adult-toggle').hidden = !restricted.length;
-  $('adult-toggle').textContent = rememberAdult ? '🔒 Скрыть 18+' : state.cat===adult ? '🔒 Выйти из 18+' : '🔒 18+ NSFW';
-  var names = ["Все"].concat(Array.from(new Set(GAMES.map(g=>g.cat)))).concat(["Избранное"]);
+  $('adult-toggle').textContent = rememberAdult ? '🔒 Скрыть 18+' : state.cat===adult ? '🔒 Выйти из 18+' : '🔒 18+';
+  const visible = catalogPool().filter(matchesDevice);
+  var names = ["Все",...new Set(visible.flatMap(g=>g.genres.map(item=>item.name))),"Избранное"];
+  if (state.cat!==adult && !names.includes(state.cat)) state.cat='Все';
   if (rememberAdult && restricted.length) names.splice(-1,0,adult);
   names.forEach(function (name) {
-    var count = name === adult ? restricted.length :
-      name === "Все" ? total :
-      name === "Избранное" ? favs.filter(getGame).length :
-      GAMES.filter(function (g) { return g.cat === name; }).length;
-    const label = (name===adult ? '18+ NSFW' : name) + " (" + count + ")";
+    var count = name === adult ? restricted.filter(matchesDevice).length :
+      name === "Все" ? visible.length :
+      name === "Избранное" ? visible.filter(g=>favs.includes(g.id)).length :
+      visible.filter(g=>hasGenre(g,name)).length;
+    const label = (name===adult ? '18+' : name) + " (" + count + ")";
     var t = el("a", "tab" + (state.cat === name ? " on" : ""), label);
     t.href = "#games";
     t.onclick = function (e) { e.preventDefault(); setCat(name); };
@@ -595,6 +644,7 @@ function renderCats() {
     li.appendChild(a);
     side.appendChild(li);
   });
+  renderSubgenres();
 }
 const dialog = $('adult-dialog'), answer = $('adult-answer');
 function challenge(id) {
@@ -646,6 +696,7 @@ $('adult-toggle').onclick = ()=>{
 };
 function setCat(name) {
   state.cat = name;
+  state.sub = null;
   setAdultInbox?.(rememberAdult || name===adult);
   applyDeviceDefault(name===adult ? restricted : GAMES);
   state.page = 1;
@@ -705,7 +756,8 @@ function renderTop() {
 function renderFavs() {
   var box = $("favlist");
   box.innerHTML = "";
-  var items = favs.map(getGame).filter(Boolean);
+  const visible = catalogPool();
+  var items = favs.map(id=>visible.find(game=>game.id===id)).filter(Boolean);
   if (!items.length) { box.innerHTML = "<i>Пусто. Нажми звёздочку у игры.</i>"; return; }
   items.slice(0, SETTINGS.favMax).forEach(function (g) {
     var d = el("div");

@@ -82,52 +82,134 @@ const deviceIds = deviceInputs.map(input=>input.id);
 function selectedDevices() {
   return deviceInputs.filter(input=>input.checked).map(input=>input.value);
 }
-function genreOptions(value) {
-  const list = field('genre-list');
-  const names = [...new Set(games.map(game=>game.genre))].sort((a,b)=>a.localeCompare(b,'ru'));
-  list.replaceChildren(...names.map(name=>new Option(name,name)),new Option('＋ Новый жанр',''));
-  list.value = names.includes(value) ? value : '';
-  showGenre(value || list.value);
+function genreLibrary() {
+  const library = new Map();
+  for (const {name,subgenres} of games.flatMap(gameGenres)) {
+    if (!library.has(name)) library.set(name,new Set());
+    for (const sub of subgenres) library.get(name).add(sub);
+  }
+  return library;
 }
-function showGenre(value) {
-  const custom = !field('genre-list').value;
-  field('genre-custom').hidden = !custom;
-  field('rename-genre').disabled = custom;
-  field('genre').required = custom;
-  field('genre').value = value;
+function genreRows() {
+  return [...field('genre-rows').children].map(row=>row.read());
 }
-field('genre-list').onchange = () => {
-  showGenre(field('genre-list').value);
-  if (field('genre').required) field('genre').focus();
-  field('genre').dispatchEvent(new Event('input',{bubbles:true}));
-};
+function syncGenres(initial=false) {
+  const data = field('genre-data');
+  data.value = JSON.stringify(genreRows());
+  if (initial) data.defaultValue = data.value;
+  else data.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function addGenreRow(item={name:'',subgenres:[]}) {
+  const library = genreLibrary();
+  const row = document.createElement('div');
+  row.className = 'genre-row';
+  row.innerHTML = '<div class="ad-line"><label>Жанр<select></select></label>'+
+    '<button type="button">Переименовать</button><button type="button">Убрать</button></div>'+
+    '<label hidden>Новый жанр<input maxlength="36" placeholder="Например, Приключения"></label>'+
+    '<label>Поджанры через запятую<input placeholder="Например, Выживание, Песочница"></label><div class="genre-suggestions"></div>';
+  const picker = row.querySelector('select');
+  const [rename,remove] = row.querySelectorAll('button');
+  const [custom,subs] = row.querySelectorAll('input');
+  picker.add(new Option('Выберите жанр',''));
+  for (const name of [...library.keys()].sort((a,b)=>a.localeCompare(b,'ru'))) picker.add(new Option(name,name));
+  picker.add(new Option('＋ Новый жанр','__new__'));
+  const fresh = item.custom || (item.name && !library.has(item.name));
+  picker.value = fresh ? '__new__' : item.name;
+  custom.value = fresh ? item.name : '';
+  subs.value = item.raw ?? item.subgenres.join(', ');
+  const parts = () => subs.value.split(',').map(s=>s.trim()).filter(Boolean);
+  row.read = () => ({name:custom.parentElement.hidden ? picker.value : custom.value,
+    subgenres:parts(),raw:subs.value,custom:picker.value==='__new__'});
+  function update() {
+    custom.parentElement.hidden = picker.value!=='__new__';
+    rename.disabled = !library.has(picker.value);
+    const suggestions = row.lastElementChild;
+    suggestions.replaceChildren();
+    for (const sub of library.get(picker.value) || []) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = sub;
+      button.setAttribute('aria-pressed',String(parts().includes(sub)));
+      button.onclick = () => {
+        const list = parts();
+        subs.value = (list.includes(sub) ? list.filter(s=>s!==sub) : [...list,sub]).join(', ');
+        update();
+        syncGenres();
+      };
+      suggestions.append(button);
+    }
+  }
+  picker.onchange = () => { update(); syncGenres(); if (!custom.parentElement.hidden) custom.focus(); };
+  rename.onclick = event=>renameGenre(event,picker.value);
+  remove.onclick = () => {
+    row.remove();
+    if (!field('genre-rows').children.length) addGenreRow();
+    syncGenres();
+  };
+  custom.oninput = () => syncGenres();
+  subs.oninput = () => { update(); syncGenres(); };
+  field('genre-rows').append(row);
+  update();
+  return picker;
+}
+function renderGenreRows(rows,initial=false) {
+  field('genre-rows').replaceChildren();
+  if (!rows.length) addGenreRow();
+  else rows.forEach(addGenreRow);
+  syncGenres(initial);
+}
+field('add-genre').onclick = () => { addGenreRow().focus(); syncGenres(); };
 function genreName(value) {
-  const name = value.trim();
-  if (!name || name.length>36 || /^(Все|Избранное)$/i.test(name)) {
+  const name = value.trim().replace(/\s+/g,' ');
+  if (!name || name.length>36 || /^(Все|Избранное|__new__)$|nsfw|18\s*\+/i.test(name)) {
     gamePage('card');
-    throw Error('Введите название жанра до 36 символов, кроме «Все» и «Избранное».');
+    throw Error('Укажите жанр до 36 символов. Для ограничения по возрасту используйте галочку 18+.');
   }
   return name;
 }
-field('rename-genre').onclick = async event => {
-  const old = field('genre-list').value;
-  const input = prompt('Новое название жанра «'+old+'» для всех его игр',old);
-  if (!input || input.trim()===old) return;
+function storeGenres(game,genres,adult) {
+  game.genres = genres;
+  game.adult = adult;
+  // Старые клиенты определяют возрастной раздел по полю genre.
+  game.genre = adult ? '18+' : genres[0]?.name || '';
+}
+function applyGenres(game,validate) {
+  const library = genreLibrary();
+  const genres = [];
+  for (const row of genreRows()) {
+    if (!row.name.trim() && !row.subgenres.length && !row.custom) continue;
+    const text = validate ? genreName(row.name) : row.name.trim();
+    const name = [...library.keys()].find(key=>key.toLowerCase()===text.toLowerCase()) || text;
+    let item = genres.find(g=>g.name.toLowerCase()===name.toLowerCase());
+    if (!item) genres.push(item={name,subgenres:[]});
+    for (const sub of row.subgenres) {
+      const key = sub.toLowerCase();
+      const known = [...(library.get(name)||[])].find(s=>s.toLowerCase()===key);
+      if (!item.subgenres.some(s=>s.toLowerCase()===key)) item.subgenres.push(known || sub);
+    }
+  }
+  const adult = field('game-adult').checked;
+  if (validate && !adult && !genres.length) { gamePage('card'); throw Error('Выберите или добавьте жанр.'); }
+  storeGenres(game,genres,adult);
+}
+async function renameGenre(event,old) {
+  const value = prompt('Новое название жанра «'+old+'» для всех игр',old);
+  if (!value || value.trim()===old) return;
   await submitChanges(event,async()=>{
-    const name = genreName(input);
-    if (games.some(g=>g.genre.toLowerCase()===name.toLowerCase() && g.genre!==old)) throw Error('Жанр с таким названием уже существует.');
+    const name = genreName(value);
+    if ([...genreLibrary().keys()].some(key=>key!==old && key.toLowerCase()===name.toLowerCase())) throw Error('Такой жанр уже существует.');
     const next = structuredClone(games);
-    const affected = next.filter(g=>g.genre===old);
-    if (isRestrictedGame({genre:old})!==isRestrictedGame({genre:name})) throw Error('При переименовании сохраните пометку 18+ или NSFW для закрытого жанра. Перенос между разделами делается в карточке игры.');
-    if (!confirm('Переименовать «'+old+'» в «'+name+'» во всех играх ('+affected.length+') и опубликовать?')) throw Error('Переименование отменено.');
-    for (const game of affected) game.genre = name;
+    const affected = next.filter(game=>gameGenres(game).some(g=>g.name===old));
+    if (!confirm('Переименовать «'+old+'» в «'+name+'» для игр: '+affected.length+'?')) throw Error('Переименование отменено.');
+    const rename = list => list.map(g=>g.name===old ? {...g,name} : g);
+    for (const game of affected) storeGenres(game,rename(gameGenres(game)),isRestrictedGame(game));
     await commitChanges([{path:'catalog.json',mode:'100644',type:'blob',content:JSON.stringify(next,null,2)+'\n'}],'Переименовать жанр '+old);
     games = next;
-    field('genre').defaultValue = current()?.genre || '';
-    genreOptions(name);
-    saveGameDraft();
+    const data = field('genre-data');
+    data.defaultValue = JSON.stringify(rename(JSON.parse(data.defaultValue)));
+    renderGenreRows(rename(genreRows()));
   });
-};
+}
 function loadGame() {
   selectedGame = field('game').value;
   field('restore-game').hidden = selectedGame==='new';
@@ -135,12 +217,13 @@ function loadGame() {
   const devices = gameDevices(current());
   for (const input of deviceInputs) input.defaultChecked = input.checked = devices.includes(input.value);
   const game = current();
-  for (const key of ['title','description','genre']) {
+  for (const key of ['title','description']) {
     field(key).defaultValue = field(key).value = game?.[key] || '';
   }
-  genreOptions(game?.genre || games[0]?.genre || '');
+  field('game-adult').defaultChecked = field('game-adult').checked = !!game && isRestrictedGame(game);
+  renderGenreRows(gameGenres(game),true);
   for (const id of ['title','description','gameMessage']) field(id).refreshFormat?.();
-  field('genre').defaultValue = field('genre').value;
+
   field('cover').value = '';
   showCover();
   field('isNew').defaultChecked = field('isNew').checked = game?.isNew ?? true;
@@ -163,7 +246,7 @@ function changeSelection(event) {
   const switchingGame = select.id === 'game';
   const inputs = ['name','caption','html','folder','by-link','link-site','link-url','link-window'];
   if (switchingGame || field('primary').value==='new') inputs.push('primary');
-  if (switchingGame) inputs.push('title','description','genre',...deviceIds,'cover','isNew','gameMessage','notifyGame','removeAlert');
+  if (switchingGame) inputs.push('title','description','genre-data','game-adult',...deviceIds,'cover','isNew','gameMessage','notifyGame','removeAlert');
   if (selectedGame!=='new' && hasEdits(inputs) && !confirm('Отменить несохранённые изменения и переключиться?')) {
     select.value = switchingGame ? selectedGame : selectedVersion;
     return;
@@ -403,13 +486,12 @@ async function publish() {
   if (isNewGame) next.push(game);
   game.devices = selectedDevices();
   game.isNew = field('isNew').checked;
-  for (const key of ['title','genre','description']) {
+  for (const key of ['title','description']) {
     game[key] = field(key).value.trim();
-    if (!game[key]) { gamePage('card'); throw Error('Заполните название, жанр и описание.'); }
+    if (!game[key]) { gamePage('card'); throw Error('Заполните название и описание.'); }
   }
-  game.genre = genreName(game.genre);
-  game.genre = games.find(g=>g.genre.toLowerCase()===game.genre.toLowerCase())?.genre || game.genre;
-  if (isRestrictedGame(current() || {}) && game.alert) game.alert.adult = true;
+  applyGenres(game,true);
+  if (game.alert && (isRestrictedGame(game) || isRestrictedGame(current() || {}))) game.alert.adult = true;
   const version = game.versions[field('version').value] || {};
   const name = field('name').value.trim();
   renameVersion(game,version,name,true);
@@ -431,6 +513,15 @@ async function publish() {
   if (isNewGame) clearGameDraft();
   if (cover) uploadedImages.set(game.cover,cover);
   games = next;
+  // Обновление карточки не должно стирать несохранённый текст во входящих.
+  for (const row of field('alerts').children) {
+    if (row.dataset.game!==game.id) continue;
+    const audience = row.querySelector('input[type=checkbox]');
+    audience.disabled = isRestrictedGame(game);
+    if (audience.disabled) audience.checked = true;
+    row.querySelector('legend').textContent = 'Игра • '+plainText(game.title)+(row.dataset.history?' · Архив':'');
+  }
+  refreshList('alerts',field('alerts-pick').selectedIndex);
   if (field('notifyGame').checked || field('removeAlert').checked) {
     const box = field('alerts');
     const row = [...box.children].find(r=>r.dataset.game===game.id && !r.dataset.history);
@@ -1334,7 +1425,8 @@ function previewCatalog() {
   const catalog = structuredClone(games);
   const game = catalog[selectedGame] || {id:'draft',versions:[]};
   if (!catalog.includes(game)) catalog.push(game);
-  for (const key of ['title','genre','description']) game[key] = field(key).value.trim() || '…';
+  for (const key of ['title','description']) game[key] = field(key).value.trim() || '…';
+  applyGenres(game,false);
   game.devices = selectedDevices();
   game.isNew = field('isNew').checked;
   const localCover = field('cover').files[0] || uploadedImages.get(game.cover);
@@ -1344,7 +1436,7 @@ function previewCatalog() {
   renameVersion(game,version,field('name').value.trim() || '…');
   version.caption = field('caption').value;
   const announced = applyDefault(game,version);
-  if (!current() || selectedVersion==='new' || hasEdits(['name','caption','html','folder','primary','title','description','genre',...deviceIds,'cover','isNew','gameMessage','notifyGame','removeAlert'])) {
+  if (!current() || selectedVersion==='new' || hasEdits(['name','caption','html','folder','primary','title','description','genre-data','game-adult',...deviceIds,'cover','isNew','gameMessage','notifyGame','removeAlert'])) {
     applyGameAlert(game,announced,!current());
   }
   return catalog;

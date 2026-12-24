@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self'; frame-src 'self'; media-src 'self' blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <title>Управление играми • Igri Onlain</title>
-<link rel="stylesheet" href="style.css?v=127">
+<link rel="stylesheet" href="style.css?v=129">
 <main class="admin">
 <a href="./">← Igri Onlain</a>
 <h1>Igri Onlain :: Админка</h1>
@@ -117,10 +117,13 @@
 <div id="game-nav"><button type="button" data-page="card">Карточка</button><button type="button" data-page="files">Версии и файлы</button><button type="button" data-page="message">Уведомление</button></div>
 <section id="card"><img id="game-cover" alt="Обложка" hidden>
 <label>Название<input id="title" required maxlength="80"></label>
-<div class="ad-line"><label>Жанр<select id="genre-list"></select></label>
-<button type="button" id="rename-genre">Переименовать жанр</button></div>
-<label id="genre-custom" hidden>Новый жанр<input id="genre" maxlength="36"></label>
-<small>Новый жанр появится после публикации игры. Для закрытого жанра добавьте «18+» в название.</small>
+<fieldset id="game-genres"><legend>Жанры и поджанры</legend>
+<label><input type="checkbox" id="game-adult"> Только для взрослых (18+)</label>
+<small>Игра и её уведомления будут видны только в режиме 18+. Жанры можно менять независимо.</small>
+<div id="genre-rows"></div>
+<button type="button" id="add-genre">+ Ещё жанр</button>
+<input id="genre-data" type="text" hidden>
+</fieldset>
 <fieldset id="game-devices"><legend>На чём можно играть</legend></fieldset>
 <label><input id="isNew" type="checkbox"> Показывать значок NEW!</label>
 <label>Описание<textarea id="description" rows="5" maxlength="1200" required></textarea></label>
@@ -159,4 +162,4 @@
 </section>
 <label><input id="notifyGame" type="checkbox"> Сообщить игрокам об обновлении</label>
 <div class="publish-actions"><button type="button" id="next-files">Далее → Версия</button><button class="primary">Опубликовать игру</button></div></form>
-</main><script src="config.js?v=115"></script><script src="portal.js?v=126"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=128"></script><script src="manage.js?v=124"></script><script src="game-draft.js?v=126"></script></html>
+</main><script src="config.js?v=115"></script><script src="portal.js?v=129"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=129"></script><script src="manage.js?v=124"></script><script src="game-draft.js?v=129"></script></html>

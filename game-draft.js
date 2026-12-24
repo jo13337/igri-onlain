@@ -3,7 +3,7 @@
 // Один черновик новой игры в этом браузере. Поля входа в него не попадают.
 const draftKey = 'igri:admin:new-game';
 const draftPaths = new WeakMap();
-const draftFields = ['title','genre','description','isNew',...deviceIds,'name','caption',
+const draftFields = ['title','genre-data','game-adult','description','isNew',...deviceIds,'name','caption',
   'by-link','link-site','link-url','link-window','entry','notifyGame','gameMessage'];
 const draftUploads = ['html','folder','cover'];
 let draftDatabase, restoringDraft = false;
@@ -42,7 +42,7 @@ function saveGameDraft(withFiles=false) {
       const input = field(id);
       draft.values[id] = input.type==='checkbox' ? input.checked : input.value;
     }
-    draft.custom = !field('genre-list').value;
+
     if (withFiles) draft.revision = draftUploads.some(id=>field(id).files.length) ? crypto.randomUUID() : '';
     localStorage.setItem(draftKey,JSON.stringify(draft));
     const saved = '✎ Черновик новой игры сохранён в этом браузере.';
@@ -77,8 +77,12 @@ async function restoreGameDraft() {
       else input.value = draft.values[id] || '';
     }
     for (const id of ['title','description','caption','gameMessage']) field(id).refreshFormat();
-    genreOptions(draft.values.genre);
-    if (draft.custom) { field('genre-list').value = ''; showGenre(draft.values.genre); }
+    if (draft.values['genre-data']) renderGenreRows(JSON.parse(draft.values['genre-data']));
+    else {
+      const legacy = {genre:draft.values.genre || ''};
+      field('game-adult').checked = isRestrictedGame(legacy);
+      renderGenreRows(gameGenres(legacy));
+    }
     showGameSource();
     refreshPrimary('new');
     gamePage('card');

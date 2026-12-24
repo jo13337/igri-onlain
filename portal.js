@@ -63,6 +63,12 @@ function safeLink(url) {
   } catch { return false; }
 }
 
+function gameGenres(game) {
+  if (Array.isArray(game?.genres)) return game.genres;
+  if (!game?.genre || /^(?:18\s*\+(?:\s*NSFW)?|NSFW)$/i.test(game.genre.trim())) return [];
+  return [{name:game.genre,subgenres:[]}];
+}
+
 function isRestrictedGame(game) {
   return game.adult === true || /nsfw|18\s*\+/i.test(game.genre);
 }

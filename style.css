@@ -669,6 +669,15 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 .admin .format-tools .tool-code {font-family:monospace}
 .admin .format-tools .tool-clear {margin-left:auto}
 .admin .format-field>small {color:#a00}
+#subgenres {margin:6px 0;padding:6px;background:#edf4ff;border:1px solid #97afd1}
+#subgenres button {cursor:pointer;font-family:inherit;overflow-wrap:anywhere}
+#subgenres .tab:not(.on) {background:white;color:#123a7a}
+#game-genres .genre-row {margin:9px 0;padding:9px;border:1px solid #a3b7d3;background:#f1f6ff;min-width:0}
+#game-genres .genre-row>label {margin:8px 0 2px}
+#game-genres .genre-suggestions {display:flex;flex-wrap:wrap;gap:4px}
+#game-genres .genre-suggestions button {font-size:12px;overflow-wrap:anywhere;max-width:100%}
+#game-genres .ad-line label {min-width:0}
+#game-genres>label {font-weight:bold;margin:6px 0}
 .admin .format-field .preview {max-height:220px;overflow:auto}
 @media(max-width:560px){
   .admin .format-tools button {min-width:36px;min-height:36px}

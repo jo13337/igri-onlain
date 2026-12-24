@@ -17,6 +17,15 @@
     "defaultFile": "games/Phantom_Fists_3D/v1/index.html",
     "devices": [
       "pc"
+    ],
+    "adult": false,
+    "genres": [
+      {
+        "name": "Файтинг",
+        "subgenres": [
+          "Арена"
+        ]
+      }
     ]
   },
   {
@@ -38,6 +47,15 @@
     "devices": [
       "pc",
       "phone"
+    ],
+    "adult": false,
+    "genres": [
+      {
+        "name": "Стратегия",
+        "subgenres": [
+          "Шахматы"
+        ]
+      }
     ]
   },
   {
@@ -58,6 +76,19 @@
     "defaultFile": "games/night_guard/v1/index.html",
     "devices": [
       "pc"
+    ],
+    "adult": false,
+    "genres": [
+      {
+        "name": "Тактика",
+        "subgenres": [
+          "Оборона базы"
+        ]
+      },
+      {
+        "name": "Шутер",
+        "subgenres": []
+      }
     ]
   },
   {
@@ -79,6 +110,13 @@
     "devices": [
       "pc",
       "phone"
+    ],
+    "adult": false,
+    "genres": [
+      {
+        "name": "Хоррор",
+        "subgenres": []
+      }
     ]
   },
   {
@@ -104,6 +142,15 @@
     },
     "devices": [
       "pc"
+    ],
+    "adult": false,
+    "genres": [
+      {
+        "name": "Шутер",
+        "subgenres": [
+          "Тактический шутер"
+        ]
+      }
     ]
   },
   {
@@ -134,7 +181,9 @@
     },
     "devices": [
       "pc"
-    ]
+    ],
+    "adult": true,
+    "genres": []
   },
   {
     "id": "c9173912-8dba-4cfa-ad75-87534f7cbb76",
@@ -165,7 +214,9 @@
     },
     "devices": [
       "pc"
-    ]
+    ],
+    "adult": true,
+    "genres": []
   },
   {
     "id": "bdac5339-9c8d-46a4-ac0a-f3f4017c4acb",
@@ -196,6 +247,8 @@
       "text": "Новая игра! World Tamer — v0.46.0",
       "versionFile": "games/World_Tamer/v0.46.0/index.html",
       "adult": true
-    }
+    },
+    "adult": true,
+    "genres": []
   }
 ]
