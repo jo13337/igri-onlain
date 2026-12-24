@@ -726,6 +726,3 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 
 .admin #task-list label {flex:1;min-width:0}
 .admin #task-list>div {gap:4px;padding:5px 0;border-bottom:1px dotted #97afd1}
-.admin .new-controls {margin:8px 0;padding:5px;background:silver;border:2px inset white;align-items:center}
-.admin .new-controls label {flex:none;color:#c00;font:bold 14px Tahoma,Arial,sans-serif}
-.admin #quick-new {background:#ffcf53}

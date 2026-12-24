@@ -226,8 +226,7 @@ function loadGame() {
 
   field('cover').value = '';
   showCover();
-  field('isNew').defaultChecked = field('isNew').checked = game?.isNew ?? true;
-  updateNewButton();
+  field('isNew').defaultChecked = field('isNew').checked = game?.isNew ?? false;
   options('version',game?.versions || [],'name','＋ Добавить версию');
   field('version').value = defaultIndex(game);
   loadVersion();
@@ -473,7 +472,7 @@ function applyGameAlert(game,version,isNewGame) {
 }
 async function publish() {
   const next = structuredClone(games);
-  const game = next[field('game').value] || {id:crypto.randomUUID(),versions:[],isNew:true};
+  const game = next[field('game').value] || {id:crypto.randomUUID(),versions:[]};
   const isNewGame = !next.includes(game);
   if (isNewGame) saveGameDraft();
   if (game.alert && (field('notifyGame').checked || field('removeAlert').checked)) {
@@ -542,22 +541,6 @@ async function publish() {
   field('version').value = game.versions.indexOf(version);
   loadVersion();
 }
-function updateNewButton() {
-  const button = field('quick-new');
-  button.hidden = !current();
-  button.disabled = !current();
-  button.textContent = current()?.isNew ? 'Снять NEW! на сайте' : 'Поставить NEW! на сайте';
-}
-field('quick-new').onclick = event=>submitChanges(event,async ()=>{
-  const game = current();
-  const next = structuredClone(games);
-  const enabled = !game.isNew;
-  next[selectedGame].isNew = enabled;
-  await commitChanges([{path:'catalog.json',mode:'100644',type:'blob',content:JSON.stringify(next,null,2)+'\n'}],'NEW! · '+game.title);
-  game.isNew = enabled;
-  field('isNew').checked = field('isNew').defaultChecked = enabled;
-  updateNewButton();
-});
 field('editor').onsubmit = event => submitChanges(event,publish);
 async function submitChanges(event,saveChanges) {
   event.preventDefault();
