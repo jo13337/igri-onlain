@@ -733,6 +733,28 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
   width:min(470px,94vw); max-height:92dvh; box-shadow:5px 5px #0009;
 }
 .retro-dialog::backdrop {background:#00054d88}
+#cookie-banner,#cookies {
+  position:fixed; inset:auto auto max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  margin:0; max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px);
+  overflow:auto; box-shadow:4px 4px #0009;
+}
+#cookie-banner {width:372px; z-index:1100}
+.cookie-message {
+  display:flex; align-items:center; gap:10px; margin:5px 3px 2px; padding:8px;
+  background:#fffde4; border:2px inset white; line-height:1.35;
+}
+.cookie-message span {font-size:32px; filter:drop-shadow(1px 2px #af843b)}
+.cookie-message p {margin:0}
+#cookie-banner .retro-actions {display:grid; grid-template-columns:repeat(3,1fr); padding:4px 3px 2px}
+#cookie-banner button {padding:5px 2px; min-height:31px; font-family:Tahoma,Arial,sans-serif}
+#cookie-accept {background:linear-gradient(var(--menu1),var(--menu2)); border-color:#ffdc78}
+#cookie-configure {color:navy}
+#cookie-banner button:hover {background:#fff2ab}
+#cookie-close {background:#c32c12; color:white; border-color:#ffa18a}
+@media(max-width:480px) {
+  #cookie-banner .retro-actions button {font-size:11px; min-height:38px}
+  .cookie-message {font-size:12px}
+}
 .retro-dialog form {padding:10px; line-height:1.35}
 .retro-dialog fieldset {border:2px groove white; margin:0; padding:4px 7px; min-width:0}
 .retro-dialog legend {color:navy; font-weight:bold}

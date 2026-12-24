@@ -19,7 +19,6 @@ async function start() {
     if (!response.ok) throw Error(path);
     return response.json();
   }));
-  await portalStorage.pending;
   const updateGallery = setupGallery(content,isPreview);
   const makeCard = (game,index) => ({
     ...game, file:game.versions.find(v=>v.file===game.defaultFile)?.file || game.versions[0].file,
@@ -183,8 +182,12 @@ if (Object.hasOwn(prefs,'lastGame')) {
   if (portalStorage.allows('history') && legacyLast) save('io_last',legacyLast);
   save('io_prefs',prefs);
 }
-$('adult-remember').disabled = !portalStorage.allows('adult');
-$('adult-storage-hint').hidden = !$('adult-remember').disabled;
+function updateRememberOption() {
+  $('adult-remember').disabled = !portalStorage.allows('adult');
+  $('adult-storage-hint').hidden = !$('adult-remember').disabled;
+}
+updateRememberOption();
+document.addEventListener('consentchange',updateRememberOption);
 var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function savePref(k, v) { prefs[k] = v; save("io_prefs", prefs); }
 function applyQuiet() {
@@ -1123,7 +1126,7 @@ setupSeasons(SETTINGS,SHOW,reduceMotion);
 const popupSeen = portalStorage.get("io_popup",true) === "1";
 if (!isPreview && SETTINGS.popupDelaySec && !popupSeen && $("popup-bg").querySelector(".ad")) {
   setTimeout(function () {
-    if (document.querySelector("dialog[open]") || prefs.quiet || !$("celebration").hidden || !$("popup-bg").querySelector(".ad") || $("player-bg").style.display === "block") return;
+    if (!$('cookie-banner').hidden || document.querySelector("dialog[open]") || prefs.quiet || !$("celebration").hidden || !$("popup-bg").querySelector(".ad") || $("player-bg").style.display === "block") return;
     $("popup-bg").style.display = "block";
     portalStorage.set("io_popup","1",true);
   }, SETTINGS.popupDelaySec * 1000);

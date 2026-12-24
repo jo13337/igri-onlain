@@ -10,7 +10,7 @@
 <meta property="og:title" content="igriOnlain - Лучшие мини игры онлайн БЕСПЛАТНО!!!">
 <meta property="og:description" content="IgriOnlain - бесплатные мини-игры прямо в браузере. Без регистрации и СМС.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=137">
+<link rel="stylesheet" href="style.css?v=138">
 </head>
 <body>
 
@@ -264,8 +264,20 @@
 
 <button class="btn" id="btn-top" data-btn="scrollTop">↑ Наверх</button>
 
+<aside id="cookie-banner" class="retro-dialog" aria-labelledby="cookie-caption" hidden>
+  <div class="win" id="cookie-caption">Igri Onlain — Файлы cookie</div>
+  <div class="cookie-message">
+    <span aria-hidden="true">🍪</span>
+    <p>Запоминать избранное, историю игр и настройки на этом устройстве? Выбор можно изменить в любой момент.</p>
+  </div>
+  <div class="retro-actions">
+    <button id="cookie-accept">Принять все</button>
+    <button id="cookie-reject">Отклонить</button>
+    <button id="cookie-configure" aria-haspopup="dialog">Настроить</button>
+  </div>
+</aside>
 <dialog id="cookies" class="retro-dialog" aria-labelledby="cookie-title">
-  <div class="win" id="cookie-title">Настройки Интернета — Cookie</div>
+  <div class="win" id="cookie-title"><button type="button" class="fold" id="cookie-close" aria-label="Закрыть">X</button>Настройки cookie</div>
   <form method="dialog">
     <b>Что запоминать на этом компьютере или телефоне?</b>
     <p>Cookie <code>io_consent</code> хранит ваш выбор 180 дней. Остальные данные сайт сохраняет в хранилище браузера только с вашего разрешения.</p>
@@ -280,7 +292,7 @@
       <label><input type="checkbox" value="itch"> Загружать плеер itch.io без повторного запроса</label>
     </fieldset>
     <p>При отключении категории сайт удалит её ранее разрешённые данные. У внешних игр свои настройки cookie.</p>
-    <div class="retro-actions"><button value="none">Только необходимые</button><button value="save">Сохранить выбор</button><button value="all">Разрешить все</button></div>
+    <div class="retro-actions"><button value="save">Сохранить выбор</button><button value="none">Отклонить</button><button value="all">Принять все</button></div>
   </form>
 </dialog>
 <dialog id="itch-prompt" class="retro-dialog" aria-labelledby="itch-title">
@@ -329,13 +341,13 @@
   <div class="greeting"><strong role="status"></strong><span></span></div>
   <button type="button" id="dismiss-party" class="btn">Закрыть ×</button>
 </div>
-<script src="privacy.js?v=137"></script>
+<script src="privacy.js?v=138"></script>
 <script src="holidays.js?v=137"></script>
 <script src="config.js?v=132"></script>
 <script src="portal.js?v=132"></script>
 <script src="voting.js?v=126"></script>
 <script src="seasons.js?v=115"></script>
 <script src="gallery.js?v=137"></script>
-<script src="site.js?v=137"></script>
+<script src="site.js?v=138"></script>
 </body>
 </html>

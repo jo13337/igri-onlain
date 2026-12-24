@@ -2,6 +2,7 @@
 
 const portalStorage = (() => {
   const dialog = document.getElementById('cookies');
+  const banner = document.getElementById('cookie-banner');
   const open = document.getElementById('cookie-open');
   const preview = parent !== window && location.search === '?preview';
   const options = [...dialog.querySelectorAll('input')];
@@ -29,7 +30,7 @@ const portalStorage = (() => {
     if (allows(category(key))) {
       try { return (session ? sessionStorage : localStorage).getItem(key); } catch {}
     }
-    return memory.get(key) ?? null;
+    return memory.get(key)?.value ?? null;
   }
   function set(key,value,session=false) {
     if (preview) return;
@@ -39,24 +40,27 @@ const portalStorage = (() => {
         return;
       } catch {}
     }
-    memory.set(key,value);
+    memory.set(key,{value,session});
   }
   function show() {
     for (const option of options) option.checked = allows(option.value);
+    banner.hidden = true;
     dialog.showModal();
   }
   let firstVisit = !preview && choice() === undefined;
-  const pending = firstVisit ? new Promise(resolve=>{
-    dialog.addEventListener('close',resolve,{once:true});
-  }) : Promise.resolve();
+  banner.hidden = !firstVisit;
   open.hidden = preview;
   open.onclick = show;
-  dialog.oncancel = event=>{
-    if (firstVisit) event.preventDefault();
-  };
+  document.getElementById('cookie-configure').onclick = show;
+  document.getElementById('cookie-close').onclick = ()=>dialog.close();
+  document.getElementById('cookie-accept').onclick = ()=>saveChoice('all');
+  document.getElementById('cookie-reject').onclick = ()=>saveChoice('none');
+  dialog.onclose = ()=>{ banner.hidden = !firstVisit; };
   dialog.querySelector('form').onsubmit = event=>{
     event.preventDefault();
-    const mode = event.submitter?.value || 'save';
+    saveChoice(event.submitter?.value || 'save');
+  };
+  function saveChoice(mode) {
     const selected = options.filter(o=>mode==='all' || (mode==='save' && o.checked)).map(o=>o.value);
     const removed = options.filter(o=>allows(o.value) && !selected.includes(o.value)).map(o=>o.value);
     try {
@@ -72,10 +76,17 @@ const portalStorage = (() => {
         }
       } catch {}
     }
-    dialog.close();
-    if (!firstVisit && choice()!==undefined) location.reload();
+    banner.hidden = true;
+    if (dialog.open) dialog.close();
+    if (!firstVisit && choice()!==undefined) {
+      location.reload();
+      return;
+    }
     firstVisit = false;
-  };
-  if (firstVisit) show();
-  return {get,set,allows,pending};
+    for (const [key,{value,session}] of memory) {
+      if (allows(category(key))) set(key,value,session);
+    }
+    document.dispatchEvent(new Event('consentchange'));
+  }
+  return {get,set,allows};
 })();
