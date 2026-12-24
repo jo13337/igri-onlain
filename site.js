@@ -28,8 +28,9 @@ async function start() {
     desc:game.description, thumb:game.cover, _i:index
   });
   const adult = Symbol('18+');
-  let restricted = catalog.filter(isRestrictedGame).map(makeCard);
-  let GAMES = catalog.filter(g=>!isRestrictedGame(g)).map(makeCard);
+  let cards = catalog.map(makeCard);
+  let restricted = cards.filter(isRestrictedGame);
+  let GAMES = cards.filter(g=>!isRestrictedGame(g));
   let catalogJSON = JSON.stringify(catalog);
   const {jokes:JOKES,horoscopes:HOROSCOPES} = content;
   const design = content.design || {};
@@ -213,6 +214,7 @@ function matchesDevice(game) {
 }
 devicePicker.onchange = () => {
   automaticDevice = false;
+  subQuery = '';
   save('io_device',devicePicker.value);
   state.page = 1;
   renderAll();
@@ -228,6 +230,8 @@ const playProject = document.querySelector('meta[name="vote-project"]').content;
 const playEndpoint = 'https://'+playProject+'.supabase.co/functions/v1/portal-data';
 const selectedGenres = new Set();
 const selectedSubs = new Map();
+let subsCollapsed = false;
+let subQuery = '';
 function playCount(id) {
   return plays[id] ?? (isPreview ? '—' : '…');
 }
@@ -293,16 +297,17 @@ function refreshCatalog(next,data) {
     if (newsChanged || pollChanged) voting.updateGames(next);
     return;
   }
-  const previous = new Map(GAMES.map(g=>[g.id,g]));
-  restricted = next.filter(isRestrictedGame).map(makeCard);
+  const previous = new Map(cards.map(g=>[g.id,g]));
   if (currentGame && !next.some(g=>g.id===currentGame.id && isRestrictedGame(g)===isRestrictedGame(currentGame))) closePlayer();
-  GAMES = next.filter(g=>!isRestrictedGame(g)).map((game,index)=>{
+  cards = next.map((game,index)=>{
     const card = makeCard(game,index);
     const old = previous.get(game.id);
-    if (old && old.defaultFile===game.defaultFile && old.file!==(old.defaultFile || old.versions[0].file) &&
+    if (old && isRestrictedGame(old)===isRestrictedGame(game) && old.defaultFile===game.defaultFile && old.file!==(old.defaultFile || old.versions[0].file) &&
         game.versions.some(v=>v.file===old.file)) card.file = old.file;
     return card;
   });
+  restricted = cards.filter(isRestrictedGame);
+  GAMES = cards.filter(g=>!isRestrictedGame(g));
   catalogJSON = json;
   if (state.cat===adult && !restricted.length) {
     state.cat='Все';
@@ -559,7 +564,7 @@ function card(g) {
 
 /* ---------- список игр ---------- */
 function catalogPool() {
-  return rememberAdult ? GAMES.concat(restricted) : GAMES;
+  return rememberAdult ? cards : GAMES;
 }
 function hasGenre(game,name) {
   return game.genres.some(genre=>genre.name===name);
@@ -577,7 +582,7 @@ function filtered() {
     if (selectedSubs.size && !g.genres.some(item=>{
       if (selectedGenres.size && !selectedGenres.has(item.name)) return false;
       const subs = selectedSubs.get(item.name);
-      return subs ? item.subgenres.some(name=>subs.has(name)) : selectedGenres.has(item.name);
+      return subs?.size && item.subgenres.some(name=>subs.has(name));
     })) return false;
     if (!matchesDevice(g)) return false;
     if (state.onlyNew && !g.isNew) return false;
@@ -638,8 +643,9 @@ function renderSubgenres() {
   for (const game of categoryPool().filter(matchesDevice)) {
     for (const {name,subgenres} of game.genres) {
       if (!subgenres.length || (selectedGenres.size && !selectedGenres.has(name))) continue;
-      if (!groups.has(name)) groups.set(name,new Set());
-      for (const sub of subgenres) groups.get(name).add(sub);
+      if (!groups.has(name)) groups.set(name,new Map());
+      const counts = groups.get(name);
+      for (const sub of new Set(subgenres)) counts.set(sub,(counts.get(sub) || 0)+1);
     }
   }
   for (const [parent,selected] of selectedSubs) {
@@ -647,31 +653,47 @@ function renderSubgenres() {
     if (!selected.size) selectedSubs.delete(parent);
   }
   box.hidden = !groups.size;
-  if (!groups.size) return;
-  function refresh() {
-    state.page = 1;
-    clear.hidden = !selectedSubs.size;
-    renderList();
+  if (!groups.size) {
+    subQuery = '';
+    return;
   }
-  const clear = el('button','sub-clear','Сбросить поджанры');
-  clear.hidden = !selectedSubs.size;
+  const header = el('div','win sub-heading');
+  const toggle = el('button','sub-toggle');
+  const clear = el('button','sub-clear','Сбросить');
+  clear.setAttribute('aria-label','Сбросить поджанры');
+  const grid = el('div','sub-grid');
+  grid.id = 'sub-options';
+  toggle.setAttribute('aria-controls',grid.id);
+  header.append(toggle,clear);
+  box.append(header,grid);
+  function updateHeader() {
+    const chosen = [...selectedSubs.values()].flatMap(set=>[...set]);
+    clear.hidden = !chosen.length;
+    grid.hidden = subsCollapsed;
+    toggle.setAttribute('aria-expanded',String(!subsCollapsed));
+    toggle.textContent = 'Поджанры'+(chosen.length ? ' ('+chosen.length+')' : '');
+    if (subsCollapsed && chosen.length) toggle.textContent += ' — '+chosen.join(', ');
+  }
+  toggle.onclick = () => {
+    subsCollapsed = !subsCollapsed;
+    updateHeader();
+  };
+  updateHeader();
   clear.onclick = () => {
     selectedSubs.clear();
+    subQuery = '';
     state.page = 1;
     renderSubgenres();
     renderList();
+    box.querySelector('.sub-toggle').focus({preventScroll:true});
   };
-  const header = el('div','win sub-heading');
-  header.append(el('strong','','Поджанры'),clear);
-  const grid = el('div','sub-grid');
-  box.append(header,grid);
   for (const [parent,names] of [...groups].sort(([a],[b])=>a.localeCompare(b,'ru'))) {
     const row = el('div','sub-row');
     row.setAttribute('role','group');
     row.setAttribute('aria-label',parent);
-    row.append(el('b','',parent));
+    if (selectedGenres.size!==1) row.append(el('b','',parent));
     const selected = selectedSubs.get(parent) || new Set();
-    for (const name of [...names].sort((a,b)=>a.localeCompare(b,'ru'))) {
+    for (const [name,count] of [...names].sort(([a],[b])=>a.localeCompare(b,'ru'))) {
       const label = el('label');
       const check = el('input');
       check.type = 'checkbox';
@@ -681,12 +703,39 @@ function renderSubgenres() {
         else selected.delete(name);
         if (selected.size) selectedSubs.set(parent,selected);
         else selectedSubs.delete(parent);
-        refresh();
+        state.page = 1;
+        updateHeader();
+        renderList();
       };
-      label.append(check, name);
+      label.append(check, el('span','',name), el('small','','('+count+')'));
       row.append(label);
     }
     grid.append(row);
+  }
+  if (grid.querySelectorAll('label').length >= 8) {
+    const search = el('input','sub-search');
+    search.type = 'search';
+    search.value = subQuery;
+    search.placeholder = 'Найти поджанр…';
+    search.setAttribute('aria-label','Найти поджанр');
+    const empty = el('div','sub-empty','Поджанры не найдены');
+    empty.hidden = true;
+    grid.prepend(search,empty);
+    search.oninput = () => {
+      subQuery = search.value;
+      const query = search.value.trim().toLowerCase();
+      for (const row of grid.querySelectorAll('.sub-row')) {
+        const match = row.getAttribute('aria-label').toLowerCase().includes(query);
+        for (const label of row.querySelectorAll('label')) {
+          label.hidden = !match && !label.querySelector('span').textContent.toLowerCase().includes(query);
+        }
+        row.hidden = !row.querySelector('label:not([hidden])');
+      }
+      empty.hidden = !!grid.querySelector('.sub-row:not([hidden])');
+    };
+    if (subQuery) search.oninput();
+  } else {
+    subQuery = '';
   }
 }
 function renderCats() {
@@ -775,6 +824,7 @@ $('adult-toggle').onclick = ()=>{
   } else challenge();
 };
 function setCat(name) {
+  subQuery = '';
   if (name===adult || name==='Все' || name==='Избранное') {
     state.cat = name;
     selectedGenres.clear();
@@ -870,6 +920,7 @@ function renderAll() { renderCats(); renderList(); renderGotd(); renderTop(); re
 $("search").oninput = function () { state.q = this.value; state.page = 1; renderList(); };
 $("sort").onchange = function () { state.sort = this.value; savePref("sort", state.sort); state.page = 1; renderList(); };
 function goHome() {
+  subsCollapsed = false;
   state.onlyNew = false;
   state.q = $("search").value = "";
   setCat("Все");

@@ -123,17 +123,20 @@ async function loadTasks(items) {
     });
     if (response.status===409) {
       taskRevision = undefined;
-      throw Error('Список изменился. Обновите его и повторите правку.');
+      for (const button of field('task-list').querySelectorAll('button,input[type=checkbox]')) button.disabled = true;
+      throw Error('Список изменился. Скопируйте свою правку и нажмите «Обновить».');
     }
     if (response.status===403) {
       tasks = [];
       taskRevision = undefined;
+      renderTasks();
       throw Error('Токен администратора отклонён.');
     }
-    if (!response.ok) throw Error('Не удалось синхронизировать список. Обновите его.');
+    if (!response.ok) throw Error('Не удалось синхронизировать список. Повторите попытку.');
     const data = await response.json();
     tasks = data.items;
     taskRevision = data.revision;
+    renderTasks();
     status.textContent = 'Сохранено на сервере';
     return true;
   } catch (error) {
@@ -142,9 +145,7 @@ async function loadTasks(items) {
   } finally {
     taskBusy = field('tasks').inert = false;
     field('task-form').inert = taskRevision===undefined;
-    field('task-list').inert = taskRevision===undefined;
     field('import-tasks').hidden = taskRevision===undefined || !localTasks().length;
-    renderTasks();
   }
 }
 field('reload-tasks').onclick = ()=>loadTasks();
@@ -167,7 +168,10 @@ function renderTasks() {
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.checked = !!task.done;
-    check.onchange = () => loadTasks(tasks.map(item=>item===task ? {...item,done:check.checked} : item));
+    check.onchange = async () => {
+      const next = tasks.map(item=>item===task ? {...item,done:check.checked} : item);
+      if (!await loadTasks(next)) check.checked = task.done;
+    };
     label.append(check,' '+task.text);
     const remove = document.createElement('button');
     remove.type = 'button';

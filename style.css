@@ -680,6 +680,14 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 #catlist .selected-genre {font-weight:bold; background:#ffec95}
 #subgenres {margin:6px 0; background:silver; border:3px ridge #ddd}
 .sub-heading {display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-height:20px; padding:2px 4px}
+.sub-toggle {
+  flex:1; min-width:0; cursor:pointer; background:transparent; border:0;
+  color:inherit; font:inherit; text-shadow:inherit; text-align:left;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:2px 0;
+}
+.sub-toggle::before {content:'[−] '; font-family:monospace}
+.sub-toggle[aria-expanded=false]::before {content:'[+] '}
+.sub-toggle:focus-visible {outline:1px dotted white}
 .sub-clear {
   margin-left:auto; cursor:pointer; border:2px outset white; background:silver;
   font:bold 11px Tahoma,Arial,sans-serif; padding:1px 5px;
@@ -690,16 +698,20 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
   margin:4px; border:2px inset white; background:white;
 }
 .sub-row {padding:3px 6px; border:1px solid #dedede; overflow-wrap:anywhere}
+.sub-search,.sub-empty {grid-column:1/-1; margin:3px; padding:4px; min-width:0; font:12px Tahoma,Arial,sans-serif}
+.sub-search {border:2px inset silver}
 .sub-row b {display:block; color:navy; font:bold 12px Tahoma,Arial,sans-serif}
 .sub-row label {
-  display:flex; align-items:center; gap:4px; cursor:pointer; min-height:22px;
+  display:flex; align-items:center; gap:5px; padding:0 4px; cursor:pointer; min-height:27px;
   font:12px Tahoma,Arial,sans-serif;
 }
 .sub-row input {margin:2px; accent-color:navy; cursor:pointer; flex:none}
+.sub-row small {margin-left:auto; font:bold 11px Tahoma,Arial,sans-serif; color:#555}
+.sub-row label:has(:checked) small {color:white}
 .sub-row label:hover {background:#ffefab}
 .sub-row label:has(:checked) {background:navy; color:white}
 @media (pointer:coarse) {
-  #tabs .tab, .sub-row label, .sub-clear {min-height:36px}
+  #tabs .tab, .sub-row label, .sub-clear, .sub-toggle, .sub-search {min-height:38px}
 }
 #game-genres .genre-row {margin:9px 0;padding:9px;border:1px solid #a3b7d3;background:#f1f6ff;min-width:0}
 #game-genres .genre-row>label {margin:8px 0 2px}
