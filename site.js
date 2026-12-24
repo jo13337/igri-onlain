@@ -314,11 +314,12 @@ function play(g) {
   }
   plays[g.id] = (plays[g.id] || 0) + 1;
   save("io_plays", plays);
-  currentFile = g.file;
+  const version = g.versions.find(v=>v.file===g.file);
+  currentFile = g.file + (version?.link ? '?play=1' : '');
   currentGame = g;
   playerFavLabel();
   $("player-title").textContent = g.title;
-  $("player-frame").src = g.file;
+  $("player-frame").src = currentFile;
   $("player-bg").style.display = "block";
   document.body.style.overflow = "hidden";
   try { history.replaceState(null, "", "#play=" + encodeURIComponent(g.id)); } catch (e) {}
@@ -350,7 +351,7 @@ document.addEventListener("keydown", function (e) {
 });
 $("player-new").onclick = function (e) {
   e.preventDefault();
-  const link = currentGame?.versions.find(v=>v.file===currentFile)?.link;
+  const link = currentGame?.versions.find(v=>v.file===currentFile.split('?')[0])?.link;
   const external = link && /^https?:\/\//i.test(link.url) && safeLink(link.url);
   window.open(external ? link.url : currentFile, "_blank", "noopener");
   if (external) closePlayer();

@@ -136,7 +136,6 @@ const gameTemplate = String.raw`<!DOCTYPE html>
             cursor: pointer;
             box-shadow: 4px 4px 0 #000;
             letter-spacing: 1px;
-            transform: rotate(-1.5deg);
         }
 
         #play-btn:hover {
@@ -147,13 +146,11 @@ const gameTemplate = String.raw`<!DOCTYPE html>
                 #cc0000 100%
             );
             color: #ffffff;
-            transform: rotate(1.5deg) scale(1.04);
         }
 
         #play-btn:active {
             border-style: inset;
             box-shadow: 1px 1px 0 #000;
-            transform: rotate(0deg) scale(0.99);
         }
 
         #game-stage {
@@ -312,6 +309,7 @@ const gameTemplate = String.raw`<!DOCTYPE html>
             playBtn.addEventListener("click", mountGame);
             reloadBtn.addEventListener("click", mountGame);
             stopBtn.addEventListener("click", unmountGame);
+            if (location.search === "?play=1") mountGame();
         })();
     </script>
 </body>
