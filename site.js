@@ -12,6 +12,8 @@ function previewData() {
   });
 }
 async function start() {
+  const formFactors = navigator.userAgentData?.getHighEntropyValues?.(['formFactors'])
+    .then(data=>data.formFactors || []).catch(()=>[]);
   const [catalog, content] = isPreview ? await previewData() : await Promise.all(['catalog.json','content.json'].map(async path => {
     const response = await fetch(publicDataURL(path), {cache:'no-cache'});
     if (!response.ok) throw Error(path);
@@ -188,11 +190,20 @@ for (const [key,name] of Object.entries(deviceNames)) devicePicker.add(new Optio
 const onPhone = navigator.userAgentData?.mobile ||
   /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ||
   (matchMedia('(pointer: coarse)').matches && Math.min(screen.width,screen.height) <= 600);
-devicePicker.value = onPhone ? 'phone' : '';
+// Поддержка WebXR сама по себе не отличает шлем от ПК с подключённым шлемом.
+const onHeadset = /OculusBrowser|Oculus Quest|Meta Quest|Quest [23]|PicoBrowser|PICO[ _-]?(?:Neo|[34])|VIVE (?:Focus|Flow|Browser)|Wolvic|Firefox Reality|SamsungBrowserVR|Android XR|VisionOS/i.test(navigator.userAgent) ||
+  (await formFactors)?.includes('XR');
+const detectedDevice = onHeadset ? 'vr' : onPhone ? 'phone' : 'pc';
+let automaticDevice = true;
+function applyDeviceDefault(pool) {
+  if (!automaticDevice) return;
+  devicePicker.value = pool.some(game => gameDevices(game).includes(detectedDevice)) ? detectedDevice : '';
+}
+applyDeviceDefault(GAMES);
 function matchesDevice(game) {
   return !devicePicker.value || gameDevices(game).includes(devicePicker.value);
 }
-devicePicker.onchange = () => { state.page = 1; renderList(); renderGotd(); renderTop(); };
+devicePicker.onchange = () => { automaticDevice = false; state.page = 1; renderList(); renderGotd(); renderTop(); };
 var state = {
   cat: "Все", q: "", page: 1, onlyNew: false,
   sort: prefs.sort || SETTINGS.defaultSort,
@@ -247,6 +258,7 @@ function refreshCatalog(next,data) {
   const validCategory = state.cat===adult ? restricted.length :
     ['Все','Избранное'].includes(state.cat) || GAMES.some(g=>g.cat===state.cat);
   if (!validCategory) state.cat='Все';
+  applyDeviceDefault(state.cat===adult ? restricted : GAMES);
   favs = savedFavorites();
   $('again').hidden = true;
   $('again').onclick = null;
@@ -592,7 +604,12 @@ function challenge(id) {
 }
 $('adult-cancel').onclick = ()=>dialog.close();
 $('adult-toggle').onclick = ()=>state.cat===adult ? goHome() : challenge();
-function setCat(name) { state.cat = name; state.page = 1; renderAll(); }
+function setCat(name) {
+  state.cat = name;
+  applyDeviceDefault(name===adult ? restricted : GAMES);
+  state.page = 1;
+  renderAll();
+}
 
 /* ---------- игра дня ---------- */
 let lastDay;
@@ -664,7 +681,13 @@ function renderAll() { renderCats(); renderList(); renderGotd(); renderTop(); re
 /* ---------- поиск / сортировка ---------- */
 $("search").oninput = function () { state.q = this.value; state.page = 1; renderList(); };
 $("sort").onchange = function () { state.sort = this.value; savePref("sort", state.sort); state.page = 1; renderList(); };
-function goHome() { devicePicker.value = ""; state.onlyNew = false; state.cat = "Все"; state.q = ""; $("search").value = ""; state.page = 1; renderAll(); }
+function goHome() {
+  automaticDevice = false;
+  devicePicker.value = "";
+  state.onlyNew = false;
+  state.q = $("search").value = "";
+  setCat("Все");
+}
 function renderMenu(items) {
 $("menu").replaceChildren();
 items.forEach(function (m, i) {
