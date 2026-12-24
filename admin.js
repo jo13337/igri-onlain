@@ -93,7 +93,29 @@ function genreLibrary() {
 function genreRows() {
   return [...field('genre-rows').children].map(row=>row.read());
 }
+function renderGenreLibrary() {
+  const library = field('genre-library');
+  library.replaceChildren();
+  const rows = genreRows();
+  for (const name of [...genreLibrary().keys()].sort((a,b)=>a.localeCompare(b,'ru'))) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.hidden = !name.toLowerCase().includes(field('genre-search').value.trim().toLowerCase());
+    const selected = rows.findIndex(row=>row.name===name);
+    button.setAttribute('aria-pressed',String(selected>=0));
+    button.onclick = () => {
+      const next = genreRows().filter(row=>row.name || row.custom || row.subgenres.length);
+      if (selected<0) next.push({name,subgenres:[]});
+      else next.splice(next.findIndex(row=>row.name===name),1);
+      renderGenreRows(next);
+    };
+    library.append(button);
+  }
+}
+field('genre-search').oninput = renderGenreLibrary;
 function syncGenres(initial=false) {
+  renderGenreLibrary();
   const data = field('genre-data');
   data.value = JSON.stringify(genreRows());
   if (initial) data.defaultValue = data.value;
@@ -106,7 +128,7 @@ function addGenreRow(item={name:'',subgenres:[]}) {
   row.innerHTML = '<div class="ad-line"><label>Жанр<select></select></label>'+
     '<button type="button">Переименовать</button><button type="button">Убрать</button></div>'+
     '<label hidden>Новый жанр<input maxlength="36" placeholder="Например, Приключения"></label>'+
-    '<label>Поджанры через запятую<input placeholder="Например, Выживание, Песочница"></label><div class="genre-suggestions"></div>';
+    '<label>Поджанры · выберите ниже или введите через запятую<input placeholder="Например, Выживание, Песочница"></label><div class="genre-suggestions"></div>';
   const picker = row.querySelector('select');
   const [rename,remove] = row.querySelectorAll('button');
   const [custom,subs] = row.querySelectorAll('input');
@@ -117,7 +139,7 @@ function addGenreRow(item={name:'',subgenres:[]}) {
   picker.value = fresh ? '__new__' : item.name;
   custom.value = fresh ? item.name : '';
   subs.value = item.raw ?? item.subgenres.join(', ');
-  const parts = () => subs.value.split(',').map(s=>s.trim()).filter(Boolean);
+  const parts = () => [...new Set(subs.value.split(',').map(s=>s.trim()).filter(Boolean))];
   row.read = () => ({name:custom.parentElement.hidden ? picker.value : custom.value,
     subgenres:parts(),raw:subs.value,custom:picker.value==='__new__'});
   function update() {
@@ -125,7 +147,7 @@ function addGenreRow(item={name:'',subgenres:[]}) {
     rename.disabled = !library.has(picker.value);
     const suggestions = row.lastElementChild;
     suggestions.replaceChildren();
-    for (const sub of library.get(picker.value) || []) {
+    for (const sub of [...new Set([...(library.get(picker.value) || []),...parts()])].sort((a,b)=>a.localeCompare(b,'ru'))) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = sub;
@@ -139,7 +161,21 @@ function addGenreRow(item={name:'',subgenres:[]}) {
       suggestions.append(button);
     }
   }
-  picker.onchange = () => { update(); syncGenres(); if (!custom.parentElement.hidden) custom.focus(); };
+  picker.dataset.previous = picker.value;
+  const subgenresByGenre = new Map();
+  picker.onchange = () => {
+    if (picker.value && picker.value!=='__new__' && [...field('genre-rows').children].some(other=>other!==row && other.read().name===picker.value)) {
+      picker.value = picker.dataset.previous;
+      notice('Этот жанр уже выбран.');
+      return;
+    }
+    subgenresByGenre.set(picker.dataset.previous,subs.value);
+    subs.value = subgenresByGenre.get(picker.value) || '';
+    picker.dataset.previous = picker.value;
+    update();
+    syncGenres();
+    if (!custom.parentElement.hidden) custom.focus();
+  };
   rename.onclick = event=>renameGenre(event,picker.value);
   remove.onclick = () => {
     row.remove();
@@ -212,6 +248,7 @@ async function renameGenre(event,old) {
 }
 function loadGame() {
   selectedGame = field('game').value;
+  field('genre-search').value = '';
   field('restore-game').hidden = selectedGame==='new';
   gameNotice(current());
   const devices = gameDevices(current());
@@ -227,6 +264,7 @@ function loadGame() {
   field('cover').value = '';
   showCover();
   field('isNew').defaultChecked = field('isNew').checked = game?.isNew ?? true;
+  updateNewButton();
   options('version',game?.versions || [],'name','＋ Добавить версию');
   field('version').value = defaultIndex(game);
   loadVersion();
@@ -285,6 +323,7 @@ field('login').onsubmit = async event => {
     games = await readJSON('catalog.json');
     await setupContent();
     field('tasks').hidden = false;
+    loadTasks();
     field('controls').hidden = field('preview-tools').hidden = false;
     options('game',games,'title','＋ Добавить игру');
     loadGame();
@@ -463,7 +502,7 @@ function applyGameAlert(game,version,isNewGame) {
       (game.alertHistory ||= []).unshift({...game.alert,adult:true});
     }
     const prefix = isNewGame ? 'Новая игра!' : 'Обновление игры!';
-    game.alert = newAlert(field('gameMessage').value.trim() || prefix+' '+game.title+' — '+version.name);
+    game.alert = newAlert(field('gameMessage').value.trim() || prefix+' '+game.title+(isNewGame ? '' : ' — '+version.name));
     game.alert.versionFile = version.file;
     if (isRestrictedGame(game)) game.alert.adult = true;
   } else if (field('removeAlert').checked) delete game.alert;
@@ -539,6 +578,22 @@ async function publish() {
   field('version').value = game.versions.indexOf(version);
   loadVersion();
 }
+function updateNewButton() {
+  const button = field('quick-new');
+  button.hidden = !current();
+  button.disabled = !current();
+  button.textContent = current()?.isNew ? 'Снять NEW! на сайте' : 'Поставить NEW! на сайте';
+}
+field('isNew').addEventListener('change',updateNewButton);
+field('quick-new').onclick = event=>submitChanges(event,async ()=>{
+  const game = current();
+  const next = structuredClone(games);
+  const enabled = !game.isNew;
+  next[selectedGame].isNew = enabled;
+  await commitChanges([{path:'catalog.json',mode:'100644',type:'blob',content:JSON.stringify(next,null,2)+'\n'}],'NEW! · '+game.title);
+  game.isNew = field('isNew').defaultChecked = enabled;
+  updateNewButton();
+});
 field('editor').onsubmit = event => submitChanges(event,publish);
 async function submitChanges(event,saveChanges) {
   event.preventDefault();
@@ -600,6 +655,7 @@ const labels = {
   horoscope:'Гороскоп', weather:'Погода', poll:'Опрос'
 };
 const locations = {
+  banner3:'Перед каталогом',button4:'Перед анекдотом', 'banner-small3':'Перед гороскопом',
   leaderboard1:'Шапка', leaderboard2:'Подвал', skyscraper:'Слева · длинный',
   button1:'Слева · кнопка 1',button2:'Слева · кнопка 2',button3:'Слева · кнопка 3',
   banner1:'Над игрой дня', banner2:'Под играми', rectangle2:'Под новостями',
@@ -668,23 +724,26 @@ for (const [button,form] of Object.entries(tabs)) {
       field(target).hidden = target!==form;
       field(id).setAttribute('aria-pressed',String(id===button));
     }
+    field('showNews').setAttribute('aria-pressed','false');
     field('showInbox').setAttribute('aria-pressed','false');
-    if (button==='showContent' && field('area').value==='alerts') {
+    if (button==='showContent' && ['alerts','news'].includes(field('area').value)) {
       field('area').value = previousArea;
       showArea();
     }
     schedulePreview();
   };
 }
-let previousArea = 'news';
+let previousArea = 'SITE';
 let content;
 let images;
 const uploadedImages = new Map();
-field('showInbox').onclick = () => {
-  if (field('area').value!=='alerts') previousArea = field('area').value;
+field('showInbox').onclick = () => openSection('alerts');
+field('showNews').onclick = () => openSection('news');
+function openSection(section) {
+  if (!['alerts','news'].includes(field('area').value)) previousArea = field('area').value;
   field('editor').hidden = field('ad-editor').hidden = true;
   field('content').hidden = false;
-  field('area').value = 'alerts';
+  field('area').value = section;
   showArea();
   schedulePreview();
 };
@@ -770,7 +829,7 @@ function renderAds(only) {
     field('ads').replaceChildren();
   }
   for (const slot of only ? [only] : Object.keys(locations)) {
-    const ad = content.ads[slot];
+    const ad = content.ads[slot] || {enabled:true,variants:[{img:"",url:""}]};
     const row = document.createElement('section');
     row.id = 'ad-'+slot;
     if (only) {
@@ -1129,7 +1188,7 @@ const designFields = {
     reload:'Перезапуск',full:'Полный экран',newWindow:'Игра в окне',
     turbo:'Ускоритель ПК',jokeNext:'Ещё анекдот',horoNext:'Другой прогноз',
     bookmark:'Закладки',share:'Поделиться',start:'Стартовая страница',
-    scrollTop:'Наверх',clearFavs:'Очистить избранное',resetStats:'Сбросить статистику'
+    scrollTop:'Наверх',clearFavs:'Очистить избранное'
   }],
   SHOW: ['blocks',{
     menu:'Меню',ticker:'Бегущая строка',totalGames:'Число игр',loadbar:'Загрузка',topbar:'Верхняя полоска',clock:'Часы',date:'Дата',online:'На странице',
@@ -1142,7 +1201,7 @@ const designFields = {
     cardNewWindow:'Открыть в окне',playerFav:'Избранное в плеере',playerReload:'Перезапуск',
     playerFullscreen:'На весь экран',playerNewWindow:'Новое окно из плеера',
     jokeNext:'Ещё анекдот',horoNext:'Другой прогноз',clearFavs:'Очистить избранное',
-    resetStats:'Сброс статистики',scrollTop:'Наверх'
+    scrollTop:'Наверх'
   }],
   COLORS: ['colors',{
     sky:'Звёздный фон',marquee:'Бегущая строка',blink:'Мигание',welcome:'Приветствие',
@@ -1567,11 +1626,11 @@ function showText() {
 }
 function showArea() {
   const id = field('area').value;
-  const inbox = id==='alerts';
-  field('area-label').hidden = inbox;
+  const separate = {alerts:'showInbox',news:'showNews'}[id];
+  field('area-label').hidden = !!separate;
   if (!field('content').hidden) {
     for (const button of field('controls').querySelectorAll('button:not(#logout)')) {
-      button.setAttribute('aria-pressed',String(button.id===(inbox?'showInbox':'showContent')));
+      button.setAttribute('aria-pressed',String(button.id===(separate || 'showContent')));
     }
   }
   for (const group of field('content').querySelectorAll('[data-section]')) {
@@ -1587,7 +1646,10 @@ function setupSections() {
   field('area').onchange = showArea;
   field('text-pick').replaceChildren(...Object.entries(designFields.SITE[1]).map(([key,name])=>new Option(name,'SITE-'+key)));
   field('text-pick').onchange = showText;
-  for (const option of field('area').options) option.dataset.title = option.text;
+  for (const option of field('area').options) {
+    option.dataset.title = option.text;
+    option.hidden = ['news','alerts'].includes(option.value);
+  }
   showArea();
   showText();
   for (const id of lists) {

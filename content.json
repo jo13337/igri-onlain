@@ -98,6 +98,46 @@
         }
       ]
     },
+    "banner3": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/banner.gif",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/leaderboard.png",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "button4": {
+      "enabled": true,
+      "rotate": true,
+      "fixed": 0,
+      "variants": [
+        {
+          "img": "ads/button1.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/button3.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        },
+        {
+          "img": "ads/button2.jpg",
+          "url": "https://www.youtube.com/watch?v=nJhtVdMyFFc",
+          "video": false
+        }
+      ]
+    },
+    "banner-small3": {"enabled": true, "rotate": false, "fixed": 0, "variants": [{"img": "", "url": "", "video": false}]},
     "banner1": {
       "enabled": true,
       "rotate": true,
@@ -350,8 +390,7 @@
       "share": "Рассказать друзьям",
       "start": "Сделать стартовой",
       "scrollTop": "↑ Наверх",
-      "clearFavs": "Очистить избранное",
-      "resetStats": "Сбросить статистику"
+      "clearFavs": "Очистить избранное"
     },
     "SHOW": {
       "menu": true,
@@ -396,7 +435,6 @@
       "jokeNext": true,
       "horoNext": true,
       "clearFavs": true,
-      "resetStats": true,
       "scrollTop": true
     },
     "COLORS": {

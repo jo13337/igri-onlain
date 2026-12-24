@@ -100,18 +100,60 @@ for (const id of ['delete-game','delete-version']) {
 
 const taskKey = 'igri:admin:tasks';
 let tasks = [];
-function loadTasks() {
+let taskRevision;
+let taskBusy = false;
+
+function localTasks() {
   try {
     const list = JSON.parse(localStorage.getItem(taskKey) || '[]');
-    if (Array.isArray(list)) tasks = list.filter(item=>typeof item?.text==='string');
-  } catch { field('task-status').textContent = 'Хранилище браузера недоступно.'; }
-  renderTasks();
+    return list.filter(item=>typeof item?.text==='string' && item.text.trim());
+  } catch { return []; }
 }
-function saveTasks() {
-  try { localStorage.setItem(taskKey,JSON.stringify(tasks)); }
-  catch { field('task-status').textContent = 'Не удалось сохранить список в браузере.'; }
-  renderTasks();
+async function loadTasks(items) {
+  if (!token || taskBusy) return false;
+  const status = field('task-status');
+  taskBusy = field('tasks').inert = true;
+  status.textContent = items ? 'Сохраняем…' : 'Загружаем…';
+  try {
+    const response = await fetch('https://wyaaruqfdavgrvhbjuom.supabase.co/functions/v1/portal-data',{
+      method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
+      headers:{'Content-Type':'application/json','X-Admin-Token':token},
+      body:JSON.stringify({action:'tasks',revision:taskRevision,items}),
+      signal:AbortSignal.timeout(12000)
+    });
+    if (response.status===409) throw Error('Список изменился. Обновите его и повторите правку.');
+    if (response.status===403) {
+      tasks = [];
+      taskRevision = undefined;
+      throw Error('Токен администратора отклонён.');
+    }
+    if (!response.ok) throw Error('Не удалось синхронизировать список. Обновите его.');
+    const data = await response.json();
+    tasks = data.items;
+    taskRevision = data.revision;
+    status.textContent = 'Сохранено на сервере';
+    return true;
+  } catch (error) {
+    status.textContent = error.message;
+    return false;
+  } finally {
+    taskBusy = field('tasks').inert = false;
+    field('task-form').inert = !taskRevision;
+    field('import-tasks').hidden = !taskRevision || !localTasks().length;
+    renderTasks();
+  }
 }
+field('reload-tasks').onclick = ()=>loadTasks();
+field('import-tasks').onclick = async ()=>{
+  const next = [...tasks];
+  for (const {text,done} of localTasks()) {
+    if (!next.some(task=>task.text===text)) next.push({text,done:!!done});
+  }
+  if (await loadTasks(next)) {
+    try { localStorage.removeItem(taskKey); } catch {}
+    field('import-tasks').hidden = true;
+  }
+};
 function renderTasks() {
   field('task-count').textContent = '('+tasks.filter(task=>!task.done).length+')';
   field('task-list').replaceChildren();
@@ -121,25 +163,44 @@ function renderTasks() {
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.checked = !!task.done;
-    check.onchange = () => { task.done = check.checked; saveTasks(); };
+    check.onchange = () => loadTasks(tasks.map(item=>item===task ? {...item,done:check.checked} : item));
     label.append(check,' '+task.text);
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.textContent = '×';
     remove.setAttribute('aria-label','Удалить заметку '+task.text);
-    remove.onclick = () => { tasks = tasks.filter(item=>item!==task); saveTasks(); };
-    row.append(label,remove);
+    remove.onclick = () => loadTasks(tasks.filter(item=>item!==task));
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Изменить';
+    edit.onclick = () => {
+      const input = document.createElement('input');
+      input.maxLength = 300;
+      input.value = task.text;
+      label.replaceChildren(input);
+      edit.textContent = 'Сохранить';
+      remove.textContent = 'Отмена';
+      remove.removeAttribute('aria-label');
+      remove.onclick = renderTasks;
+      edit.onclick = () => {
+        const text = input.value.trim();
+        if (text) loadTasks(tasks.map(item=>item===task ? {...item,text} : item));
+        else input.focus();
+      };
+      input.onkeydown = event=>{
+        if (event.key==='Enter') edit.click();
+        if (event.key==='Escape') renderTasks();
+      };
+      input.focus();
+    };
+    row.append(label,edit,remove);
     field('task-list').append(row);
   }
 }
-field('task-form').onsubmit = event=>{
+field('task-form').onsubmit = async event=>{
   event.preventDefault();
   const input = field('task-text');
-  if (!input.value.trim()) return;
-  tasks.push({text:input.value.trim(),done:false});
-  input.value = '';
-  saveTasks();
+  if (!taskRevision || !input.value.trim()) return;
+  if (await loadTasks([...tasks,{text:input.value.trim(),done:false}])) input.value = '';
   input.focus();
 };
-window.addEventListener('storage',e=>{ if (e.key===taskKey || e.key===null) loadTasks(); });
-loadTasks();

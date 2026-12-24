@@ -162,7 +162,7 @@ for (const [id,key] of Object.entries({
   'btn-new':'newGames','btn-reset':'reset','player-reload':'reload','player-full':'full',
   'player-new':'newWindow',turbo:'turbo','btn-joke':'jokeNext','btn-horo':'horoNext',
   'btn-bookmark':'bookmark','btn-share':'share','btn-start':'start','btn-top':'scrollTop',
-  'btn-clear-favs':'clearFavs','btn-reset-stats':'resetStats'
+  'btn-clear-favs':'clearFavs'
 })) formatted($(id),SITE[key]);
 formatted(document.querySelector('.gotd-title') || el('div'),SITE.gameOfDay);
 $('notice').hidden = !SITE.announcement;
@@ -223,7 +223,32 @@ var state = {
   view: prefs.view || SETTINGS.defaultView
 };
 $("sort").value = state.sort;
-var plays = load("io_plays", {});
+const plays = Object.create(null);
+const selectedGenres = new Set();
+const selectedSubs = new Map();
+function playCount(id) {
+  return plays[id] ?? (isPreview ? '—' : '…');
+}
+async function syncPlays(game) {
+  if (isPreview) return;
+  try {
+    const response = await fetch('https://wyaaruqfdavgrvhbjuom.supabase.co/functions/v1/portal-data',{
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'plays',game}),
+      signal:AbortSignal.timeout(12000), keepalive:true
+    });
+    if (!response.ok) throw Error();
+    const totals = await response.json();
+    for (const item of GAMES.concat(restricted)) {
+      plays[item.id] = Math.max(plays[item.id] || 0,totals[item.id] || 0);
+    }
+    $('play-status').textContent = '';
+    renderTop();
+    if (state.sort==='pop') renderList();
+    for (const counter of document.querySelectorAll('[data-plays]')) counter.textContent = playCount(counter.dataset.plays);
+  } catch {
+    $('play-status').textContent = 'Нет связи со счётчиком запусков';
+  }
+}
 function savedFavorites() {
   return [...new Set(load("io_favs", []))].filter(id=>getGame(id) || restricted.some(g=>g.id===id));
 }
@@ -233,9 +258,9 @@ window.addEventListener('storage', event => {
     if (!load('io_adult',false)) hideAdult();
     else { rememberAdult = true; setAdultInbox(true); renderAll(); }
   }
-  if (event.key && !['io_favs','io_plays'].includes(event.key)) return;
+  if (event.key && event.key!=='io_favs') return;
   favs = savedFavorites();
-  plays = load('io_plays',{});
+
   playerFavLabel();
   renderAll();
 });
@@ -271,11 +296,9 @@ function refreshCatalog(next,data) {
     return card;
   });
   catalogJSON = json;
-  const validCategory = state.cat===adult ? restricted.length :
-    ['Все','Избранное'].includes(state.cat) || catalogPool().some(g=>hasGenre(g,state.cat));
-  if (!validCategory) {
+  if (state.cat===adult && !restricted.length) {
     state.cat='Все';
-    state.sub=null;
+    selectedSubs.clear();
     setAdultInbox?.(rememberAdult);
   }
   applyDeviceDefault(state.cat===adult ? restricted : GAMES);
@@ -286,6 +309,7 @@ function refreshCatalog(next,data) {
   lastPlayed(getGame(prefs.lastGame));
   recentGames();
   voting.updateGames(next);
+  syncPlays();
   renderAll();
 }
 
@@ -365,8 +389,7 @@ function play(g, inline=false) {
     recentGames();
     lastPlayed(g);
   }
-  plays[g.id] = (plays[g.id] || 0) + 1;
-  save("io_plays", plays);
+
   const link = gameLinkFor(g);
   if (link && link.newWindow !== false && !inline && openGameWindow(link.url)) {
     renderAll();
@@ -460,7 +483,12 @@ function card(g) {
   var title = el("div", "title", g.title + " ");
   if (g.isNew) title.appendChild(el("span", "new-tag", "NEW!"));
   info.appendChild(title);
-  info.appendChild(el("div", "cat", "[" + g.cat + "]  Запусков: " + (plays[g.id] || 0)));
+  const category = el('div','cat','['+g.cat+']  Запусков: ');
+  const counter = el('span','',playCount(g.id));
+  counter.dataset.plays = g.id;
+  counter.title = 'Общие запуски по кнопке «Играть» · один раз в 30 секунд с одного IP для каждой игры';
+  category.append(counter);
+  info.append(category);
   const tags = el('div','device-tags');
   for (const key of gameDevices(g)) tags.appendChild(el('span','device-'+key,deviceNames[key]));
   info.appendChild(tags);
@@ -471,7 +499,11 @@ function card(g) {
   var pb = el("a", "play");
   formatted(pb,SITE.play);
   pb.href = "#";
-  pb.onclick = function (e) { e.preventDefault(); play(g); };
+  pb.onclick = function (e) {
+    e.preventDefault();
+    if (g.file!=='about:blank' && !g.detailsOnly) syncPlays(g.id);
+    play(g);
+  };
   var fb = el("a", "fav" + (favs.indexOf(g.id) >= 0 ? " on" : ""), favs.indexOf(g.id) >= 0 ? "★ в избранном" : "☆ в избранное");
   fb.href = "#";
   fb.onclick = function (e) {
@@ -527,14 +559,18 @@ function hasGenre(game,name) {
 function categoryPool() {
   if (state.cat===adult) return restricted;
   const pool = catalogPool();
-  if (state.cat==='Все') return pool;
+  if (selectedGenres.size) return pool.filter(g=>g.genres.some(item=>selectedGenres.has(item.name)));
   if (state.cat==='Избранное') return pool.filter(g=>favs.includes(g.id));
-  return pool.filter(g=>hasGenre(g,state.cat));
+  return pool;
 }
 function filtered() {
   var q = state.q.trim().toLowerCase();
   var list = categoryPool().filter(function (g) {
-    if (state.sub && !g.genres.some(item=>item.name===state.sub.parent && item.subgenres.includes(state.sub.name))) return false;
+    if (selectedSubs.size && !g.genres.some(item=>{
+      if (selectedGenres.size && !selectedGenres.has(item.name)) return false;
+      const subs = selectedSubs.get(item.name);
+      return subs ? item.subgenres.some(name=>subs.has(name)) : selectedGenres.has(item.name);
+    })) return false;
     if (!matchesDevice(g)) return false;
     if (state.onlyNew && !g.isNew) return false;
     if (q && (g.plainTitle + " " + g.plainDesc + " " + g.cat).toLowerCase().indexOf(q) < 0) return false;
@@ -590,31 +626,50 @@ function renderList() {
 function renderSubgenres() {
   const box = $('subgenres');
   box.replaceChildren();
-  const entries = new Map();
+  const groups = new Map();
   for (const game of categoryPool().filter(matchesDevice)) {
-    for (const genre of game.genres) {
-      if (!['Все','Избранное',adult,genre.name].includes(state.cat)) continue;
-      for (const name of genre.subgenres) {
-        const key = JSON.stringify([genre.name,name]);
-        entries.set(key,{parent:genre.name,name,key});
-      }
+    for (const {name,subgenres} of game.genres) {
+      if (!subgenres.length || (selectedGenres.size && !selectedGenres.has(name))) continue;
+      if (!groups.has(name)) groups.set(name,new Set());
+      for (const sub of subgenres) groups.get(name).add(sub);
     }
   }
-  if (!entries.has(state.sub?.key)) state.sub = null;
-  box.hidden = !entries.size;
-  if (!entries.size) return;
-  function add(sub,label) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    const active = sub?.key===state.sub?.key;
-    button.className = 'tab'+(active?' on':'');
-    button.setAttribute('aria-pressed',String(active));
-    button.onclick = () => { state.sub=sub; state.page=1; renderSubgenres(); renderList(); };
-    box.append(button);
+  for (const [parent,selected] of selectedSubs) {
+    for (const sub of selected) if (!groups.get(parent)?.has(sub)) selected.delete(sub);
+    if (!selected.size) selectedSubs.delete(parent);
   }
-  add(null,'Все поджанры');
-  for (const sub of entries.values()) add(sub,state.cat===sub.parent ? sub.name : sub.parent+' › '+sub.name);
+  box.hidden = !groups.size;
+  function refresh() {
+    state.page = 1;
+    renderSubgenres();
+    renderList();
+  }
+  const clear = el('button','sub-clear','Сбросить поджанры');
+  clear.disabled = !selectedSubs.size;
+  clear.onclick = () => { selectedSubs.clear(); refresh(); };
+  const header = el('div','sub-heading');
+  const count = [...selectedSubs.values()].reduce((sum,set)=>sum+set.size,0);
+  header.append(el('strong','',count ? 'Поджанры · выбрано '+count : 'Поджанры · можно выбрать несколько'),clear);
+  const grid = el('div','sub-grid');
+  box.append(header,grid);
+  for (const [parent,names] of [...groups].sort(([a],[b])=>a.localeCompare(b,'ru'))) {
+    const row = el('div','sub-row');
+    row.append(el('b','',parent));
+    const selected = selectedSubs.get(parent) || new Set();
+    for (const name of [...names].sort((a,b)=>a.localeCompare(b,'ru'))) {
+      const button = el('button','',name);
+      button.setAttribute('aria-pressed',String(selected.has(name)));
+      button.onclick = () => {
+        if (selected.has(name)) selected.delete(name);
+        else selected.add(name);
+        selectedSubs.set(parent,selected);
+        refresh();
+        [...box.querySelectorAll('.sub-row button')].find(b=>b.textContent===name && b.parentElement.firstChild.textContent===parent)?.focus({preventScroll:true});
+      };
+      row.append(button);
+    }
+    grid.append(row);
+  }
 }
 function renderCats() {
   var tabs = $("tabs"), side = $("catlist");
@@ -625,7 +680,7 @@ function renderCats() {
   $('adult-toggle').textContent = rememberAdult ? '🔒 Скрыть 18+' : state.cat===adult ? '🔒 Выйти из 18+' : '🔒 18+';
   const visible = catalogPool().filter(matchesDevice);
   var names = ["Все",...new Set(visible.flatMap(g=>g.genres.map(item=>item.name))),"Избранное"];
-  if (state.cat!==adult && !names.includes(state.cat)) state.cat='Все';
+  for (const name of selectedGenres) if (!names.includes(name)) selectedGenres.delete(name);
   if (rememberAdult && restricted.length) names.splice(-1,0,adult);
   names.forEach(function (name) {
     var count = name === adult ? restricted.filter(matchesDevice).length :
@@ -633,13 +688,16 @@ function renderCats() {
       name === "Избранное" ? visible.filter(g=>favs.includes(g.id)).length :
       visible.filter(g=>hasGenre(g,name)).length;
     const label = (name===adult ? '18+' : name) + " (" + count + ")";
-    var t = el("a", "tab" + (state.cat === name ? " on" : ""), label);
-    t.href = "#games";
+    const active = selectedGenres.size ? selectedGenres.has(name) : state.cat===name;
+    const t = el('button','tab'+(active?' on':''),label);
+    t.setAttribute('aria-pressed',String(active));
+    t.type = 'button';
     t.onclick = function (e) { e.preventDefault(); setCat(name); };
     tabs.appendChild(t);
     var li = el("li");
     var a = el("a", "", "» " + label);
     a.href = "#games";
+    a.classList.toggle('selected-genre',active);
     a.onclick = function (e) { e.preventDefault(); setCat(name); location.hash = "games"; };
     li.appendChild(a);
     side.appendChild(li);
@@ -695,8 +753,23 @@ $('adult-toggle').onclick = ()=>{
   } else challenge();
 };
 function setCat(name) {
-  state.cat = name;
-  state.sub = null;
+  if (name===adult || name==='Все' || name==='Избранное') {
+    state.cat = name;
+    selectedGenres.clear();
+    selectedSubs.clear();
+  } else {
+    if (state.cat!=='Все') selectedSubs.clear();
+    if (!selectedGenres.size) {
+      for (const parent of selectedSubs.keys()) {
+        if (parent!==name) selectedGenres.add(parent);
+      }
+    }
+    state.cat = 'Все';
+    if (selectedGenres.has(name)) {
+      selectedGenres.delete(name);
+      selectedSubs.delete(name);
+    } else selectedGenres.add(name);
+  }
   setAdultInbox?.(rememberAdult || name===adult);
   applyDeviceDefault(name===adult ? restricted : GAMES);
   state.page = 1;
@@ -749,7 +822,7 @@ function renderTop() {
       a.href = "#";
       a.onclick = function (e) { e.preventDefault(); play(g); };
       li.appendChild(a);
-      li.appendChild(el("small", "", " (" + (plays[g.id] || 0) + ")"));
+      li.appendChild(el("small", "", " (" + playCount(g.id) + ")"));
       ol.appendChild(li);
     });
 }
@@ -815,13 +888,9 @@ $("btn-reset").onclick = function () {
 $("btn-clear-favs").onclick = function () {
   if (confirm("Очистить избранное?")) { favs = []; save("io_favs", favs); renderAll(); }
 };
-$("btn-reset-stats").onclick = function () {
-  if (confirm("Сбросить число запусков в этом браузере?")) {
-    plays = {};
-    save("io_plays", plays);
-    renderAll();
-  }
-};
+syncPlays();
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden) syncPlays(); });
+setInterval(()=>{ if (!document.hidden) syncPlays(); },60000);
 
 /* ---------- реклама ---------- */
 var FAKE_TEXTS = FAKE_ADS;
