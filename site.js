@@ -184,7 +184,15 @@ $('quiet').onclick = () => { savePref('quiet',!prefs.quiet); applyQuiet(); };
 applyQuiet();
 const devicePicker = $('device');
 for (const [key,name] of Object.entries(deviceNames)) devicePicker.add(new Option(name,key));
-devicePicker.onchange = () => { state.page = 1; renderList(); };
+// Выбираем устройство только при входе, чтобы поворот экрана не сбрасывал ручной выбор.
+const onPhone = navigator.userAgentData?.mobile ||
+  /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ||
+  (matchMedia('(pointer: coarse)').matches && Math.min(screen.width,screen.height) <= 600);
+devicePicker.value = onPhone ? 'phone' : '';
+function matchesDevice(game) {
+  return !devicePicker.value || gameDevices(game).includes(devicePicker.value);
+}
+devicePicker.onchange = () => { state.page = 1; renderList(); renderGotd(); renderTop(); };
 var state = {
   cat: "Все", q: "", page: 1, onlyNew: false,
   sort: prefs.sort || SETTINGS.defaultSort,
@@ -482,7 +490,7 @@ function filtered() {
   var list = (state.cat===adult ? restricted : GAMES).filter(function (g) {
     if (state.cat === "Избранное") { if (favs.indexOf(g.id) < 0) return false; }
     else if (state.cat !== adult && state.cat !== "Все" && g.cat !== state.cat) return false;
-    if (devicePicker.value && !gameDevices(g).includes(devicePicker.value)) return false;
+    if (!matchesDevice(g)) return false;
     if (state.onlyNew && !g.isNew) return false;
     if (q && (g.title + " " + g.desc + " " + g.cat).toLowerCase().indexOf(q) < 0) return false;
     return true;
@@ -592,14 +600,14 @@ function dayNumber(d) {
   return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
 }
 // Перемешиваем каталог по циклам. На границе циклов исключаем повтор.
-function pickDaily(day) {
-  const manual = getGame(content.daily);
-  if (manual || GAMES.length<2) return manual || GAMES[0];
-  const n = GAMES.length;
-  if (n===2) return GAMES[day%2];
+function pickDaily(day, pool) {
+  const manual = pool.find(game=>game.id===content.daily);
+  if (manual || pool.length<2) return manual || pool[0];
+  const n = pool.length;
+  if (n===2) return pool[day%2];
   const cycle = Math.floor(day/n);
   function shuffle(round) {
-    const list = GAMES.slice();
+    const list = pool.slice();
     let seed = Math.imul(round,2654435761) >>> 0;
     for (let i=n-1;i>0;i--) {
       seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
@@ -615,16 +623,17 @@ function pickDaily(day) {
 function renderGotd() {
   var box = $("gotd");
   box.innerHTML = "";
-  if (!GAMES.length) return;
   lastDay = dayNumber(new Date());
-  box.appendChild(card(pickDaily(lastDay)));
+  const daily = pickDaily(lastDay, GAMES.filter(matchesDevice));
+  if (box.parentElement) box.parentElement.hidden = !daily;
+  if (daily) box.appendChild(card(daily));
 }
 
 /* ---------- топ-10 и избранное ---------- */
 function renderTop() {
   var ol = $("top10");
   ol.innerHTML = "";
-  GAMES.slice().sort(function (a, b) { return (plays[b.id] || 0) - (plays[a.id] || 0) || a._i - b._i; })
+  GAMES.filter(matchesDevice).sort(function (a, b) { return (plays[b.id] || 0) - (plays[a.id] || 0) || a._i - b._i; })
     .slice(0, SETTINGS.top10Count).forEach(function (g) {
       var li = el("li");
       var a = el("a", "", g.title);
