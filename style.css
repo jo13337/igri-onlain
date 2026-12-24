@@ -657,7 +657,7 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 .admin .format-field {min-width:0;margin:12px 0}
 .admin .format-field>label {margin:0}
 .admin .format-tools {display:flex;flex-wrap:wrap;gap:4px;padding:6px;background:#e7eef9;border:1px solid #90a6c3}
-.admin .format-field:not(.format-expanded):not(:focus-within) .format-tools {display:none}
+.admin .format-tools:empty {display:none}
 .admin .format-tools button {margin:0;min-width:30px;min-height:29px;padding:3px 7px;background:#f7faff;border:2px outset white;font:12px Tahoma,Arial}
 .admin .format-tools button:hover {background:#fff2bd}
 .admin .format-tools button:active {border-style:inset}

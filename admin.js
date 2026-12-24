@@ -1160,7 +1160,6 @@ function previewText(input) {
     apply(textFormats.find(item=>item.tag===tag));
   });
   if (input.id==='description' || input.closest('#news,#alerts')) {
-    group.classList.add('format-expanded');
     addTools();
   }
   input.addEventListener('input',update);
