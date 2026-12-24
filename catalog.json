@@ -153,14 +153,15 @@
     "isNew": true,
     "title": "Proxy Doll",
     "genre": "18+ NSFW",
-    "description": "https://myjuovertime.itch.io/proxy-doll",
+    "description": "myjuovertime.itch.io/proxy-doll",
     "folder": "Proxy_Doll",
     "defaultFile": "games/Proxy_Doll/v0.2.1/index.html",
     "alert": {
       "id": "f7a89ce2-d8ba-4f9c-a921-e195e6edf5b0",
       "at": "2026-12-23T16:27:21.255Z",
       "text": "Новая игра! Proxy Doll — v0.2.1",
-      "versionFile": "games/Proxy_Doll/v0.2.1/index.html"
+      "versionFile": "games/Proxy_Doll/v0.2.1/index.html",
+      "adult": true
     },
     "devices": [
       "pc"
