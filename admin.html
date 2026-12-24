@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self'; frame-src 'self'; media-src 'self' blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <title>Управление играми • Igri Onlain</title>
-<link rel="stylesheet" href="style.css?v=119">
+<link rel="stylesheet" href="style.css?v=123">
 <main class="admin">
 <a href="./">← Igri Onlain</a>
 <h1>Igri Onlain :: Админка</h1>
@@ -85,13 +85,13 @@
 <fieldset data-section="BUTTONS" data-title="Видимость кнопок" hidden disabled>
 <div id="buttons" class="settings-grid"></div>
 </fieldset>
-<button class="primary">Опубликовать раздел</button> <button type="button" id="resetStyle">Стандартные значения раздела</button>
+<div class="publish-actions"><button class="primary">Опубликовать раздел</button> <button type="button" id="resetStyle">Стандартные значения раздела</button></div>
 </form>
 <form id="ad-editor" class="panel" hidden>
 <div class="ad-line"><label>Место на сайте<select id="slot"></select></label>
 <button type="button" id="show-slot">Показать на странице</button></div>
 <div id="ads"></div>
-<button class="primary">Опубликовать рекламу</button>
+<div class="publish-actions"><button class="primary">Опубликовать рекламу</button></div>
 </form>
 <form id="editor" class="panel" hidden>
 
@@ -138,5 +138,5 @@
 <label id="removeAlertLabel"><input type="checkbox" id="removeAlert"> Убрать прошлое уведомление без отправки нового</label>
 </section>
 <label><input id="notifyGame" type="checkbox"> Сообщить игрокам об обновлении</label>
-<button class="primary">Опубликовать игру</button> <button type="button" id="next-files">Далее → Версия</button></form>
+<div class="publish-actions"><button type="button" id="next-files">Далее → Версия</button><button class="primary">Опубликовать игру</button></div></form>
 </main><script src="config.js?v=115"></script><script src="portal.js?v=119"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=122"></script><script src="manage.js?v=115"></script></html>

@@ -480,7 +480,7 @@ function card(g) {
   }
   select.value = g.file;
   select.onchange = () => { g.file = select.value; renderAll(); };
-  info.appendChild(select);
+  btns.appendChild(select);
   btns.appendChild(pb);
   btns.appendChild(fb);
   if (g.file === "about:blank") pb.textContent = "После публикации";

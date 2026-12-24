@@ -46,7 +46,7 @@
 ---
 
 <p align="center">
-  <b>Igri Onlain · v1.0.1</b><br>
+  <b>Igri Onlain · v1.0.2</b><br>
   © <a href="https://github.com/jo13337">jo13337</a> &nbsp; · &nbsp;
   <a href="https://jo13337.github.io/igri-onlain/terms.html">Условия использования</a> &nbsp; · &nbsp;
   <a href="https://github.com/jo13337/igri-onlain/issues/new">Сообщить об ошибке</a>

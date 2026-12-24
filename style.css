@@ -548,3 +548,62 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 .device-tags .device-phone {background:#e5f9dc;border-color:#71a763;color:#205519}
 .device-tags .device-vr {background:#f3e5ff;border-color:#ad82cb;color:#602584}
 #game-devices label {display:inline-block;margin:4px 14px 4px 0}
+
+/* Каталог и панели действий */
+.toolbar,.btnrow {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.toolbar :is(input,select),.btnrow button {min-width:0;max-width:100%;box-sizing:border-box}
+.toolbar > *,.btnrow > *,.vote-toolbar button,.mailbar button,#mail button {min-height:29px}
+.btnrow button {padding:3px 5px;font-size:12px}
+.tabs,.pager {display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.pager {justify-content:center}
+.tab,.pg,.gbtns a {display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;min-height:26px}
+.tab,.pg {padding:3px 8px}
+.mailbar a+a {margin-left:6px}
+.ginfo {container-type:inline-size}
+.gbtns {margin-top:7px;gap:6px}
+.gbtns select,.gbtns a {min-height:30px;min-width:0;box-sizing:border-box}
+.gbtns select {max-width:35%}
+.gbtns .fav {background:#eef4ff;color:#123a7a;border:1px solid #819bc3;text-decoration:none;padding:3px 7px;text-align:center}
+.gbtns .fav:hover,.tab:hover,.pg:hover {background:#ffefab;color:#122559}
+.gbtns .fav.on,.btnrow .btn.on {background:#fff2bc;border-color:#bb7600;color:#723e00}
+.gbtns .play {padding:4px 12px;text-align:center}
+@container (min-width:366px) {
+  .gbtns select {flex:1 1 54px;max-width:25%}
+  .gbtns .play {flex:1}
+}
+@container (max-width:365px) {
+  .gbtns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+  .gbtns select {width:100%;max-width:100%}
+  .gbtns .fav,.gbtns .play {padding:4px 2px}
+  .gbtns .fav:nth-child(3):last-child {grid-column:1/-1}
+}
+#player .popup-bar {align-items:center;gap:6px;margin:0;padding:5px 7px}
+.pbtns {gap:6px;align-items:center;margin-left:auto}
+.pbtns button {min-height:28px;font-size:11px}
+#player-close {margin-left:5px;min-width:30px;color:white;background:linear-gradient(#ef6853,#b32413);border-color:#862110}
+.admin :is(#controls,#game-nav,.publish-actions) {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.admin :is(#controls,#game-nav,.publish-actions) button {margin:0;min-height:34px;padding:5px 10px}
+.admin #controls #logout {margin-left:auto;float:none}
+.admin .publish-actions {margin-top:14px;padding-top:10px;border-top:1px solid #999}
+.admin .publish-actions .primary {margin-left:auto;order:1}
+.admin .ad-line {gap:7px;align-items:flex-end}
+.admin .ad-line button {margin:0;min-height:32px}
+@media(min-width:561px) {
+  .btnrow {display:flex}
+  .btnrow button {flex:1 1 auto}
+  .btnrow #adult-toggle {margin-left:auto}
+}
+@media(max-width:560px) {
+  .toolbar > *,.btnrow > *,.gbtns a,.gbtns select,.admin button,#adult-form button {min-height:38px}
+  .toolbar select {font-size:12px}
+  .tab,.pg,.mailbar button,.vote-toolbar button,#mail button {min-height:34px}
+  .mailbar {justify-content:space-between}
+  .mailbar a,.mailbar a+a {margin-left:0}
+  .pbtns {display:contents}
+  #player .popup-bar {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 34px;gap:4px;padding:4px}
+  #player-title {grid-column:1/-1}
+  .pbtns button {min-height:36px;padding:2px;white-space:normal}
+  #player-close {margin:0}
+  .admin :is(#controls,#game-nav,.publish-actions) button {flex:1 1 auto;min-height:38px}
+  .admin .publish-actions .primary {flex-basis:100%}
+}
