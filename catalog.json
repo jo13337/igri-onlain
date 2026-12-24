@@ -165,5 +165,35 @@
     "devices": [
       "pc"
     ]
+  },
+  {
+    "id": "bdac5339-9c8d-46a4-ac0a-f3f4017c4acb",
+    "versions": [
+      {
+        "name": "v0.46.0",
+        "caption": "",
+        "link": {
+          "site": "itch.io",
+          "url": "https://deniam.itch.io/worldtamer",
+          "newWindow": true
+        },
+        "file": "games/World_Tamer/v0.46.0/index.html"
+      }
+    ],
+    "isNew": true,
+    "devices": [
+      "pc"
+    ],
+    "title": "World Tamer",
+    "genre": "18+ NSFW",
+    "description": "deniam.itch.io/worldtamer",
+    "folder": "World_Tamer",
+    "defaultFile": "games/World_Tamer/v0.46.0/index.html",
+    "alert": {
+      "id": "ae002878-7de8-433b-a1b4-c67432195031",
+      "at": "2026-12-24T04:58:10.327Z",
+      "text": "Новая игра! World Tamer — v0.46.0",
+      "versionFile": "games/World_Tamer/v0.46.0/index.html"
+    }
   }
 ]
