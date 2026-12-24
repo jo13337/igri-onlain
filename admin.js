@@ -833,7 +833,7 @@ async function setupContent() {
   content = await readJSON('content.json');
   dailyOptions(content.daily);
   const listing = await api('/git/trees/'+head+'?recursive=1');
-  images = listing.tree.filter(item => item.type==='blob' && /\.(png|jpe?g|webp|gif|mp4)$/i.test(item.path))
+  images = listing.tree.filter(item => item.type==='blob' && !item.path.startsWith('versions/') && /\.(png|jpe?g|webp|gif|mp4)$/i.test(item.path))
     .map(item => item.path.split('/').map(encodeURIComponent).join('/'));
   for(const key of ['weather','ticker','support']) field(key).value = content[key];
   for(const key of ['jokes','horoscopes']) field(key).value = content[key].join('\n');

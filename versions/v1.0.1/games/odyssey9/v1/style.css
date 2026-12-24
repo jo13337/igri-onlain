@@ -1,0 +1,26 @@
+
+:root{color-scheme:dark;--fg:#b8e0c8;--red:#ff4b4b;--amber:#e8b64a;--bg:#050607}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:"Courier New",monospace;overflow:hidden;touch-action:none}
+canvas#c{display:block;width:100%;height:100%;filter:contrast(1.22) saturate(.75) sepia(.22) brightness(1.05);transition:transform .05s}
+.ov{position:fixed;left:0;right:0;pointer-events:none;padding:10px 14px;font-size:14px;text-shadow:0 0 6px #000}
+#top{top:env(safe-area-inset-top,0px);display:flex;justify-content:space-between;gap:10px}
+#obj{color:var(--amber)}
+#mm{position:fixed;left:10px;top:calc(48px + env(safe-area-inset-top,0px));width:160px;height:90px;border:1px solid #1d2b25;background:#05090a;opacity:.9;pointer-events:none}
+#log{bottom:calc(100px + env(safe-area-inset-bottom,0px));text-align:center;font-size:16px;min-height:22px}
+#pr{top:62%;text-align:center;color:var(--amber);font-size:16px}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border:1px solid var(--fg);border-radius:50%;opacity:.7}
+#dmg{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 140px 30px #f00;opacity:0;transition:opacity .25s}
+#scr{position:fixed;inset:0;background:rgba(3,5,6,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;line-height:1.6}
+#scr h1{letter-spacing:4px;margin:0 0 8px;color:var(--red)}
+#scr p{max-width:580px;margin:6px 0}
+button{font:inherit;background:#0d1216;color:var(--fg);border:1px solid var(--fg);padding:12px 22px;margin-top:16px;cursor:pointer;font-size:16px}
+.tb{display:none;position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:76px;height:76px;border-radius:50%;padding:0;margin:0;opacity:.8}
+#bf{right:16px}#be{right:106px}
+@media(pointer:coarse){.tb{display:block}}
+#vhs{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.75) 100%)}
+#nz{position:absolute;inset:0;width:100%;height:100%;opacity:.1;image-rendering:pixelated}
+#trk{position:absolute;left:0;right:0;top:40%;height:16px;background:rgba(255,255,255,.22);opacity:0}
+#alarm{position:fixed;inset:0;pointer-events:none;display:none;background:radial-gradient(ellipse at center,rgba(255,0,0,.05),rgba(255,0,0,.5));animation:al .45s infinite alternate}
+@keyframes al{from{opacity:.1}to{opacity:1}}
+#vcam{top:calc(28px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;font-size:15px;color:#eee;letter-spacing:1px;padding-top:0}
+#rec{color:#f33;font-style:normal;animation:bl 1s steps(2) infinite}@keyframes bl{50%{opacity:0}}

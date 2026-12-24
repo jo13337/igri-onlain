@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Counter-Strike 2 Web Remake — de_dust2 (Трактор Беларус, Фото-в-3D & AC-130)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="game-container">
+    <div id="smoke-overlay"></div>
+    <div id="damage-vignette"></div>
+    <div id="nuke-flash"></div>
+    <div id="camera-flash"></div>
+
+    <!-- Слой Wallhack ESP -->
+    <div id="wh-overlay" class="fixed inset-0 pointer-events-none z-15 overflow-hidden"></div>
+
+    <!-- Тепловизионный интерфейс бортового стрелка AC-130 (FLIR Gunship Targeting HUD) -->
+    <div id="ac130-gunner-hud" class="flir-white-hot">
+        <div class="ac130-scanline"></div>
+        <div id="ac130-targets-overlay" class="fixed inset-0 pointer-events-none overflow-hidden"></div>
+
+        <!-- Верхняя телеметрия AC-130 -->
+        <div class="fixed top-4 left-1/2 -translate-x-1/2 cs2-glass border-sky-400/60 px-6 py-2 rounded-xl flex items-center gap-5 text-xs font-hud font-bold">
+            <div class="flex items-center gap-2 text-amber-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                <span>AC-130U «ANGEL OF DEATH»</span>
+            </div>
+            <div class="text-slate-300">ALT: <span id="ac130-hud-alt" class="text-white">54M</span></div>
+            <div class="text-slate-300">HDG: <span id="ac130-hud-hdg" class="text-sky-300">270°</span></div>
+            <div class="px-2 py-0.5 rounded bg-slate-800 border border-sky-400/50 text-sky-300" id="ac130-flir-label">
+                FLIR: WHITE-HOT [F]
+            </div>
+        </div>
+
+        <!-- Центральная прицельная сетка AC-130 -->
+        <div id="ac130-reticle" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
+            <div id="ac130-reticle-box" class="w-24 h-24 border-2 border-white/80 rounded-full flex items-center justify-center relative transition-all duration-150">
+                <div class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_10px_#ef4444]"></div>
+                <div class="absolute -top-5 left-1/2 -translate-x-1/2 w-0.5 h-4 bg-white/80"></div>
+                <div class="absolute -bottom-5 left-1/2 -translate-x-1/2 w-0.5 h-4 bg-white/80"></div>
+                <div class="absolute -left-5 top-1/2 -translate-y-1/2 h-0.5 w-4 bg-white/80"></div>
+                <div class="absolute -right-5 top-1/2 -translate-y-1/2 h-0.5 w-4 bg-white/80"></div>
+            </div>
+        </div>
+
+        <!-- Нижняя панель выбора калибров и статуса перезарядки / перегрева -->
+        <div class="fixed bottom-6 left-1/2 -translate-x-1/2 cs2-glass border-amber-400/50 px-5 py-3 rounded-2xl flex flex-col items-center gap-2 min-w-[340px] sm:min-w-[520px]">
+            <div class="grid grid-cols-3 gap-2 w-full text-center font-hud">
+                <div id="ac130-wpn-1" class="px-3 py-1.5 rounded-lg border border-amber-400 bg-amber-500/20 text-amber-300 font-bold text-xs">
+                    [1] 25mm GAU-12
+                </div>
+                <div id="ac130-wpn-2" class="px-3 py-1.5 rounded-lg border border-white/15 bg-slate-900/70 text-slate-400 font-bold text-xs">
+                    [2] 40mm BOFORS
+                </div>
+                <div id="ac130-wpn-3" class="px-3 py-1.5 rounded-lg border border-white/15 bg-slate-900/70 text-slate-400 font-bold text-xs">
+                    [3] 105mm HOWITZER
+                </div>
+            </div>
+
+            <div class="w-full flex items-center gap-3">
+                <span id="ac130-status-label" class="text-[11px] font-hud font-bold uppercase text-emerald-300 whitespace-nowrap">
+                    ГОТОВ К ОГНЮ
+                </span>
+                <div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden border border-white/15">
+                    <div id="ac130-status-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-400 w-full transition-none"></div>
+                </div>
+                <span id="ac130-zoom-label" class="text-[11px] font-hud font-bold text-sky-300">ZOOM 2.0X</span>
+            </div>
+
+            <div class="text-[11px] text-slate-300 font-semibold">
+                [ЛКМ] Огонь • [ПКМ] Зум • [1/2/3] Калибр • [F] Режим FLIR • [E] Вернуться в отсек AC-130
+            </div>
+        </div>
+    </div>
+
+    <!-- Тактический видоискатель фотокамеры (Слот 7) -->
+    <div id="camera-viewfinder">
+        <div class="absolute inset-8 sm:inset-14 border-2 border-sky-400/50 rounded-2xl">
+            <div class="absolute -top-1 -left-1 w-8 h-8 border-t-4 border-l-4 border-sky-400 rounded-tl-lg"></div>
+            <div class="absolute -top-1 -right-1 w-8 h-8 border-t-4 border-r-4 border-sky-400 rounded-tr-lg"></div>
+            <div class="absolute -bottom-1 -left-1 w-8 h-8 border-b-4 border-l-4 border-sky-400 rounded-bl-lg"></div>
+            <div class="absolute -bottom-1 -right-1 w-8 h-8 border-b-4 border-r-4 border-sky-400 rounded-br-lg"></div>
+
+            <div class="absolute top-3 left-4 flex items-center gap-2 bg-slate-950/75 px-3 py-1 rounded-lg border border-sky-400/40 text-xs font-hud font-bold text-sky-300">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                <span>SOURCE 2 LIDAR CAM • 3D SCANNER</span>
+            </div>
+            <div id="vf-photo-count" class="absolute top-3 right-4 bg-slate-950/75 px-3 py-1 rounded-lg border border-amber-400/40 text-xs font-hud font-bold text-amber-300">
+                СНИМКОВ: 0
+            </div>
+            <div class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-950/80 px-4 py-1.5 rounded-xl border border-white/15 text-xs font-bold text-white text-center">
+                📸 <span class="text-sky-300">[ЛКМ] или [V]</span> — Сделать фотку • <span class="text-amber-300">[K]</span> — Открыть 3D-Студию
+            </div>
+        </div>
+    </div>
+
+    <!-- Снайперский прицел AWP -->
+    <div id="awp-scope">
+        <div class="awp-dot"></div>
+    </div>
+
+    <!-- Динамический прицел -->
+    <div id="crosshair">
+        <div id="ch-top" class="ch-line" style="width: 2px; height: 9px; left: -1px; top: -15px;"></div>
+        <div id="ch-bottom" class="ch-line" style="width: 2px; height: 9px; left: -1px; top: 6px;"></div>
+        <div id="ch-left" class="ch-line" style="height: 2px; width: 9px; top: -1px; left: -15px;"></div>
+        <div id="ch-right" class="ch-line" style="height: 2px; width: 9px; top: -1px; left: 6px;"></div>
+        <div id="ch-dot" class="ch-line" style="width: 2px; height: 2px; left: -1px; top: -1px;"></div>
+    </div>
+
+    <!-- Хитмаркер -->
+    <div id="hitmarker">
+        <svg viewBox="0 0 24 24" class="w-full h-full">
+            <line x1="4" y1="4" x2="9" y2="9" stroke="#ffffff" stroke-width="2.2" />
+            <line x1="20" y1="4" x2="15" y2="9" stroke="#ffffff" stroke-width="2.2" />
+            <line x1="4" y1="20" x2="9" y2="15" stroke="#ffffff" stroke-width="2.2" />
+            <line x1="20" y1="20" x2="15" y2="15" stroke="#ffffff" stroke-width="2.2" />
+        </svg>
+    </div>
+
+    <!-- Внутриигровой HUD CS2 -->
+    <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20">
+        <!-- Верхний левый угол: Тактический радар, Локация и Быстрые подсказки -->
+        <div class="absolute top-3 left-3 flex flex-col gap-2">
+            <div class="relative w-36 h-36 sm:w-40 sm:h-40 rounded-full border-2 border-slate-400/40 bg-slate-950/85 overflow-hidden shadow-2xl">
+                <canvas id="radar-canvas" width="160" height="160" class="w-full h-full"></canvas>
+            </div>
+            <div id="hud-zone-label" class="cs2-glass px-3 py-1 rounded-lg text-xs font-bold cs2-gold w-fit tracking-wide">
+                📍 CT SPAWN
+            </div>
+            <div id="buy-zone-indicator" class="flex items-center gap-1.5 cs2-glass px-2.5 py-1 rounded-lg border-emerald-500/50 w-fit">
+                <span class="text-emerald-400 font-bold text-sm">🛒</span>
+                <span class="text-xs text-emerald-300 uppercase tracking-wider font-bold">Закупка [B]</span>
+            </div>
+            <div class="cs2-glass px-2.5 py-1 rounded-lg border-sky-400/45 w-fit text-[11px] font-bold text-sky-300">
+                📸 Фотка [V] • 🏗️ 3D-Студия [K]
+            </div>
+            <div class="cs2-glass px-2.5 py-1 rounded-lg border-amber-400/35 w-fit text-[11px] font-bold text-amber-300">
+                👑 Админка [P] • 🚜 Трактор [G]
+            </div>
+            <div id="hud-buffs" class="flex flex-col gap-1 max-w-[230px]"></div>
+            <div id="hud-active-cheats" class="flex flex-wrap gap-1 max-w-[210px]"></div>
+        </div>
+
+        <!-- Верхний центр: Счет, Таймер и Статус Бомбы C4 -->
+        <div class="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
+            <div class="cs2-glass flex items-center gap-4 px-5 py-1.5 rounded-xl">
+                <div class="text-center min-w-[54px]">
+                    <div class="text-[10px] uppercase tracking-wider text-sky-400 font-extrabold">CT</div>
+                    <div id="hud-ct-score" class="text-2xl font-bold font-hud cs2-blue leading-none">0</div>
+                </div>
+                <div class="px-4 border-x border-white/15 text-center">
+                    <div class="text-[10px] uppercase text-slate-400 font-semibold">Раунд <span id="hud-round-num">1</span></div>
+                    <div id="hud-timer" class="text-2xl font-bold font-hud text-white leading-none">01:55</div>
+                </div>
+                <div class="text-center min-w-[54px]">
+                    <div class="text-[10px] uppercase tracking-wider text-amber-400 font-extrabold">T</div>
+                    <div id="hud-t-score" class="text-2xl font-bold font-hud cs2-gold leading-none">0</div>
+                </div>
+            </div>
+
+            <div id="hud-bomb-planted" class="hidden cs2-glass border-red-500/70 px-3.5 py-1 rounded-lg flex items-center gap-2">
+                <span class="text-red-500 text-base bomb-pulse">💣</span>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-red-400">Бомба заложена на <span id="hud-bomb-site">A</span>!</span>
+            </div>
+        </div>
+
+        <!-- TIKTOK DRIFT HUD (При езде и дрифте на тракторе БЕЛАРУС) -->
+        <div id="tractor-drift-hud" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-25 flex flex-col items-center gap-1.5 pointer-events-none">
+            <div class="cs2-glass border-sky-400/70 px-6 py-2.5 rounded-2xl text-center shadow-[0_0_30px_rgba(56,189,248,0.35)]">
+                <div class="flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-widest text-sky-300">
+                    <span>🚜 БЕЛАРУС МТЗ-82 • TIKTOK PHONK DRIFT</span>
+                </div>
+                <div class="flex items-baseline justify-center gap-3 mt-0.5">
+                    <span id="drift-score-val" class="text-3xl sm:text-4xl font-black font-hud cs2-gold">0</span>
+                    <span id="drift-mult-val" class="px-2 py-0.5 rounded-lg bg-rose-600 text-white font-hud font-black text-sm">x1.0</span>
+                </div>
+                <div id="drift-status-text" class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 mt-0.5">
+                    [WASD] Газ/Руль • [ПРОБЕЛ] Ручник-дрифт • [G] Выйти
+                </div>
+            </div>
+        </div>
+
+        <!-- Верхний правый угол: Киллфид -->
+        <div id="killfeed" class="absolute top-3 right-3 flex flex-col items-end gap-1.5 text-xs font-bold"></div>
+
+        <!-- Центр экрана: Прогресс-бар действия -->
+        <div id="action-progress-box" class="hidden fixed top-[62%] left-1/2 -translate-x-1/2 cs2-glass px-5 py-2.5 rounded-xl w-64 text-center">
+            <div id="action-progress-label" class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">Закладка бомбы C4...</div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div id="action-progress-fill" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 w-0 transition-none"></div>
+            </div>
+        </div>
+
+        <!-- Подсказка взаимодействия -->
+        <div id="c4-hint" class="hidden fixed top-[56%] left-1/2 -translate-x-1/2 bg-black/80 border border-amber-400/60 px-4 py-1.5 rounded-xl text-xs font-extrabold text-amber-300 shadow-lg">
+            Удерживайте [E] для взаимодействия
+        </div>
+
+        <!-- Центр экрана: Баннер результата раунда -->
+        <div id="round-banner" class="hidden fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 cs2-glass px-10 py-5 rounded-2xl text-center border-amber-400/40">
+            <div id="round-banner-title" class="text-2xl md:text-4xl font-extrabold uppercase tracking-wider cs2-gold">Спецназ победил!</div>
+            <div id="round-banner-sub" class="text-sm text-slate-300 mt-1.5 font-medium">Награда за раунд: +$3250</div>
+        </div>
+
+        <!-- Всплывающее уведомление -->
+        <div id="toast-msg" class="hidden fixed bottom-28 left-1/2 -translate-x-1/2 cs2-glass border-amber-400/50 px-4 py-1.5 text-xs font-bold cs2-gold rounded-lg"></div>
+
+        <!-- Нижний левый угол: HP, Броня и Спидометр -->
+        <div class="absolute bottom-4 left-4 flex items-center gap-4 cs2-glass px-4 py-2.5 rounded-xl">
+            <div class="flex items-center gap-2">
+                <span class="text-xl text-emerald-400 font-black">✚</span>
+                <span id="hud-hp" class="text-3xl md:text-4xl font-bold font-hud text-white leading-none">100</span>
+            </div>
+            <div class="h-7 w-[1px] bg-white/15"></div>
+            <div class="flex items-center gap-2">
+                <span class="text-lg text-sky-400">🛡️</span>
+                <span id="hud-armor" class="text-3xl md:text-4xl font-bold font-hud text-sky-300 leading-none">0</span>
+            </div>
+            <div class="h-7 w-[1px] bg-white/15"></div>
+            <div class="flex flex-col leading-tight">
+                <span class="text-[10px] uppercase text-slate-400 font-bold tracking-wider">Скорость</span>
+                <span id="hud-speed" class="text-base font-bold font-hud cs2-green">0 u/s</span>
+            </div>
+        </div>
+
+        <!-- Нижний правый угол: Деньги, Патроны и 7 слотов снаряжения -->
+        <div class="absolute bottom-4 right-4 flex flex-col items-end gap-2">
+            <div class="flex flex-wrap justify-end gap-1.5 text-[11px]">
+                <div id="slot-1" class="px-2.5 py-1 cs2-glass rounded-lg text-slate-400">[1] Основное</div>
+                <div id="slot-2" class="px-2.5 py-1 cs2-glass rounded-lg text-slate-400">[2] Пистолет</div>
+                <div id="slot-3" class="px-2.5 py-1 cs2-glass rounded-lg text-slate-400">[3] Нож</div>
+                <div id="slot-4" class="px-2.5 py-1 cs2-glass rounded-lg text-slate-400">[4] Гранаты</div>
+                <div id="slot-5" class="hidden px-2.5 py-1 cs2-glass rounded-lg text-red-400 font-bold">[5] Бомба C4</div>
+                <div id="slot-6" class="px-2.5 py-1 cs2-glass rounded-lg text-amber-300 font-bold">[6] Вкусняшки</div>
+                <div id="slot-7" class="px-2.5 py-1 cs2-glass rounded-lg text-sky-300 font-bold">[7] Фотокамера</div>
+            </div>
+
+            <div class="cs2-glass px-3.5 py-1 rounded-lg">
+                <span id="hud-money" class="text-2xl font-bold font-hud cs2-green">$800</span>
+            </div>
+
+            <div class="flex items-center gap-3 cs2-glass px-4 py-2 rounded-xl">
+                <span id="hud-weapon-name" class="text-xs uppercase font-extrabold tracking-wider text-slate-300 mr-1">USP-S</span>
+                <span id="hud-ammo-clip" class="text-3xl md:text-4xl font-bold font-hud cs2-gold leading-none">12</span>
+                <span class="text-xl text-slate-500">/</span>
+                <span id="hud-ammo-reserve" class="text-2xl font-bold font-hud text-slate-300 leading-none">48</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- СТУДИЯ РЕКОНСТРУКЦИИ 3D-ПРОСТРАНСТВ ИЗ ФОТОГРАФИЙ (Клавиша K) -->
+    <div id="photo-studio-menu" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-5">
+        <div class="cs2-glass w-full max-w-5xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border-sky-400/50">
+            <div class="flex flex-wrap justify-between items-center gap-3 border-b border-white/15 pb-3.5 mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center text-white text-2xl font-black shadow-lg">
+                        📸
+                    </div>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-black uppercase tracking-wider text-white">
+                            Source 2 <span class="cs2-blue">Photo-to-3D World Studio</span>
+                        </h2>
+                        <p class="text-xs text-slate-400">Делайте фотки в игре <span class="text-sky-300 font-bold">[7] / [V]</span> или загружайте свои фото и создавайте из них 3D-пространства!</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="takePhotoFromStudio()" class="cs2-btn text-xs py-2 border-sky-400/70 text-sky-300">
+                        📷 Сфоткать сейчас
+                    </button>
+                    <button onclick="togglePhotoStudio(false)" class="cs2-btn text-xs py-2 bg-slate-800">
+                        ✕ Закрыть [K]
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-7 flex flex-col gap-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300">
+                            Галерея снимков (<span id="studio-photo-total">0</span>)
+                        </span>
+                        <label class="cs2-btn text-xs py-1.5 px-3 border-emerald-400/60 text-emerald-300 cursor-pointer">
+                            📁 Загрузить своё фото (JPG/PNG)
+                            <input id="photo-upload-input" type="file" accept="image/*" class="hidden" onchange="handlePhotoFileUpload(event)">
+                        </label>
+                    </div>
+
+                    <div id="studio-gallery-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[370px] overflow-y-auto pr-1 bg-slate-900/60 p-3 rounded-xl border border-white/10">
+                        <div class="col-span-full text-center py-10 text-xs text-slate-400">
+                            Пока нет снимков! Нажмите «Сфоткать сейчас», используйте фотокамеру [7] в игре или загрузите фото с устройства.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 bg-slate-900/75 border border-white/10 rounded-xl p-4 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                            Выбранное фото для 3D-генерации
+                        </div>
+
+                        <div class="relative w-full h-40 rounded-xl overflow-hidden bg-slate-950 border border-white/15 flex items-center justify-center">
+                            <img id="studio-preview-img" src="" alt="Предпросмотр" class="hidden w-full h-full object-cover">
+                            <div id="studio-preview-empty" class="text-xs text-slate-500 text-center px-4">
+                                Выберите фото из галереи слева или сделайте новый кадр
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block text-xs font-bold text-slate-300">Режим 3D-реконструкции пространства:</label>
+                            <select id="studio-3d-mode" class="w-full bg-slate-800 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none">
+                                <option value="arena" selected>🏙️ Полная 3D-Арена из фото (Карта с коллизиями и ботами)</option>
+                                <option value="diorama">🗿 3D-Скульптура / Диорама на текущей карте</option>
+                                <option value="skybox">🌐 360° Фото-Купол + тактические 3D-блоки</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <div class="flex justify-between text-[11px] mb-1">
+                                    <span class="text-slate-300">Высота рельефа 3D:</span>
+                                    <span id="studio-height-val" class="cs2-gold font-bold">14 м</span>
+                                </div>
+                                <input id="studio-height-slider" type="range" min="4" max="28" step="2" value="14" oninput="document.getElementById('studio-height-val').textContent = this.value + ' м'" class="w-full accent-sky-400">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] mb-1">
+                                    <span class="text-slate-300">Детализация сетки:</span>
+                                    <span id="studio-grid-val" class="cs2-blue font-bold">16x16</span>
+                                </div>
+                                <input id="studio-grid-slider" type="range" min="10" max="24" step="2" value="16" oninput="document.getElementById('studio-grid-val').textContent = this.value + 'x' + this.value" class="w-full accent-amber-400">
+                            </div>
+                        </div>
+
+                        <button onclick="generate3DSpaceFromSelectedPhoto()" class="cs2-btn w-full py-3 text-xs sm:text-sm bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-black border-sky-300">
+                            🚀 СОЗДАТЬ 3D-ПРОСТРАНСТВО ИЗ ФОТО
+                        </button>
+                    </div>
+
+                    <div class="pt-2.5 border-t border-white/10 flex flex-col gap-2">
+                        <button onclick="restoreClassicDust2Map()" class="cs2-btn w-full py-2 text-xs border-amber-400/50 text-amber-300">
+                            🏜️ Вернуть классическую карту de_dust2
+                        </button>
+                        <div class="text-[11px] text-slate-400">
+                            Алгоритм анализирует яркость и цвета каждого пикселя фотки, превращая светлые зоны в высокие 3D-башни, а тёмные — в проходы для боя и дрифта на тракторе!
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- МЕНЮ ЗАКУПКИ CS2 (Клавиша B) -->
+    <div id="buy-menu" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="cs2-glass w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 rounded-2xl">
+            <div class="flex justify-between items-center border-b border-white/15 pb-3.5 mb-5">
+                <div>
+                    <h2 class="text-xl font-extrabold uppercase tracking-wider text-white">Закупка снаряжения • CS2</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Клавиши <span class="text-amber-400 font-bold">1–0</span> или клик мышью • Закрыть: <span class="text-amber-400 font-bold">[B]</span></p>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs text-slate-400">Доступно средств:</div>
+                    <div id="buy-menu-money" class="text-3xl font-bold font-hud cs2-green">$800</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="flex flex-col gap-2">
+                    <div class="text-xs uppercase font-bold text-sky-400 tracking-wider mb-1">Снаряжение и Пистолеты</div>
+                    <button onclick="buyItem('armor')" class="cs2-btn flex justify-between items-center text-left py-2.5 text-xs">
+                        <span><span class="cs2-gold mr-1.5">[1]</span> Броня + Шлем</span>
+                        <span class="cs2-green font-hud text-sm">$650</span>
+                    </button>
+                    <button onclick="buyItem('pistol')" class="cs2-btn flex justify-between items-center text-left py-2.5 text-xs">
+                        <span><span class="cs2-gold mr-1.5">[2]</span> Desert Eagle .50</span>
+                        <span class="cs2-green font-hud text-sm">$700</span>
+                    </button>
+                    <button onclick="buyItem('ammo')" class="cs2-btn flex justify-between items-center text-left py-2.5 text-xs">
+                        <span><span class="cs2-gold mr-1.5">[3]</span> Боекомплект</span>
+                        <span class="cs2-green font-hud text-sm">$200</span>
+                    </button>
+
+                    <div class="text-xs uppercase font-bold text-amber-400 tracking-wider mt-2 mb-1">Тактические гранаты</div>
+                    <button onclick="buyItem('hegrenade')" class="cs2-btn flex justify-between items-center text-left py-2.5 text-xs">
+                        <span><span class="cs2-gold mr-1.5">[4]</span> Осколочная (HE)</span>
+                        <span class="cs2-green font-hud text-sm">$300</span>
+                    </button>
+                    <button onclick="buyItem('smokegrenade')" class="cs2-btn flex justify-between items-center text-left py-2.5 text-xs">
+                        <span><span class="cs2-gold mr-1.5">[5]</span> Дымовая (Smoke)</span>
+                        <span class="cs2-green font-hud text-sm">$300</span>
+                    </button>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <div class="text-xs uppercase font-bold text-amber-400 tracking-wider mb-1">Винтовки и Снайперские</div>
+                    <button onclick="buyItem('ak47')" class="cs2-btn flex justify-between items-center text-left py-2.5 text-xs">
+                        <div>
+                            <div><span class="cs2-gold mr-1.5">[6]</span> АК-47</div>
+                            <div class="text-[10px] text-slate-400 font-normal">Мощный урон, ваншот в голову</div>
+                        </div>
+                        <span class="cs2-green font-hud text-sm">$2700</span>
+                    </button>
+                    <button onclick="buyItem('m4a1s')" class="cs2-btn flex justify-between items-center text-left py-2.5 text-xs">
+                        <div>
+                            <div><span class="cs2-gold mr-1.5">[7]</span> M4A1-S (Глушитель)</div>
+                            <div class="text-[10px] text-slate-400 font-normal">Высокая кучность, тихая стрельба</div>
+                        </div>
+                        <span class="cs2-green font-hud text-sm">$2900</span>
+                    </button>
+                    <button onclick="buyItem('awp')" class="cs2-btn flex justify-between items-center text-left py-2.5 text-xs">
+                        <div>
+                            <div><span class="cs2-gold mr-1.5">[8]</span> AWP Magnum</div>
+                            <div class="text-[10px] text-slate-400 font-normal">Убийство с 1 выстрела, 2x зум</div>
+                        </div>
+                        <span class="cs2-green font-hud text-sm">$4750</span>
+                    </button>
+
+                    <div class="text-xs uppercase font-bold text-emerald-400 tracking-wider mt-1 mb-0.5">🔥 Снеки и Энергетики [Слот 6]</div>
+                    <button onclick="buyItem('khrumki')" class="cs2-btn flex justify-between items-center text-left py-2 text-xs border-orange-400/50">
+                        <div>
+                            <div><span class="cs2-gold mr-1.5">[9]</span> 🥨 ХРУМКИ (Пачка)</div>
+                            <div class="text-[10px] text-orange-300 font-normal">+35 HP (до 150 HP) + Хруст-сила</div>
+                        </div>
+                        <span class="cs2-green font-hud text-sm">$150</span>
+                    </button>
+                    <button onclick="buyItem('gazyava')" class="cs2-btn flex justify-between items-center text-left py-2 text-xs border-emerald-400/50">
+                        <div>
+                            <div><span class="cs2-gold mr-1.5">[0]</span> 🥤 ГАЗЯВА (Банка)</div>
+                            <div class="text-[10px] text-emerald-300 font-normal">+25 Брони + Турбо-скорость 12с</div>
+                        </div>
+                        <span class="cs2-green font-hud text-sm">$200</span>
+                    </button>
+                </div>
+
+                <div class="bg-slate-900/75 border border-white/10 rounded-xl p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="text-xs uppercase font-bold text-slate-400 mb-2">Ваша текущая выкладка</div>
+                        <div id="buy-current-loadout" class="text-xs space-y-2 text-slate-200"></div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-white/10 text-[11px] text-slate-400 space-y-1.5">
+                        <div class="font-bold text-sky-300 uppercase">Новое — Фото в 3D:</div>
+                        <div>• <span class="text-sky-300 font-bold">Фотокамера [7] или [V]</span>: сфоткайте любой момент в игре!</div>
+                        <div>• <span class="text-amber-300 font-bold">3D-Студия [K]</span>: превратите фотку в 3D-карту с ботами!</div>
+                        <div>• <span class="text-orange-300 font-bold">Хрумки / Газява [6]</span> и <span class="text-sky-300 font-bold">Трактор [G]</span> работают на всех картах!</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-5 flex justify-end">
+                <button onclick="toggleBuyMenu(false)" class="cs2-btn px-7">Вернуться в бой [B]</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- АДМИН-ПАНЕЛЬ С ПРИКОЛАМИ (Клавиши [~] или [P]) -->
+    <div id="admin-menu" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-5">
+        <div class="cs2-glass w-full max-w-5xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border-amber-400/45">
+            <div class="flex flex-wrap justify-between items-center gap-3 border-b border-white/15 pb-3.5 mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 text-xl font-black shadow-lg">
+                        👑
+                    </div>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-black uppercase tracking-wider text-white">
+                            Source 2 <span class="cs2-gold">Admin Console & Приколы</span>
+                        </h2>
+                        <p class="text-xs text-slate-400">sv_cheats 1 • Открыть/Закрыть: <span class="text-amber-400 font-bold">[P]</span> или <span class="text-amber-400 font-bold">[~]</span></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="resetAllAdminCheats()" class="cs2-btn text-xs py-2 border-red-400/50 text-red-300 hover:border-red-400">
+                        🔄 Сбросить все приколы
+                    </button>
+                    <button onclick="toggleAdminMenu(false)" class="cs2-btn text-xs py-2 bg-amber-500/20 border-amber-400 text-amber-300">
+                        ✕ Закрыть [P]
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div class="bg-slate-900/75 border border-white/10 rounded-xl p-4 space-y-2.5">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-amber-400 flex items-center gap-1.5 mb-1">
+                        <span>🛡️</span> Чит-режимы и Снеки
+                    </div>
+
+                    <button id="toggle-godMode" onclick="toggleAdminCheat('godMode')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">God Mode (Бессмертие)</div>
+                            <div class="text-[10px] text-slate-400">Полный иммунитет к любому урону</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+
+                    <button id="toggle-infiniteAmmo" onclick="toggleAdminCheat('infiniteAmmo')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">Бесконечные патроны</div>
+                            <div class="text-[10px] text-slate-400">Без перезарядки + бесконечные снеки</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+
+                    <button id="toggle-noclip" onclick="toggleAdminCheat('noclip')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">Noclip (Полёт сквозь стены)</div>
+                            <div class="text-[10px] text-slate-400">WASD + Space (вверх) / Shift (вниз)</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+
+                    <button id="toggle-aimbot" onclick="toggleAdminCheat('aimbot')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">Auto-Aim / Aimbot</div>
+                            <div class="text-[10px] text-slate-400">Авто-наводка в голову ближайшего врага</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+
+                    <button id="toggle-wallhack" onclick="toggleAdminCheat('wallhack')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">Wallhack (WH / ESP)</div>
+                            <div class="text-[10px] text-slate-400">Рамки, имена и HP ботов сквозь стены</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-1.5 pt-1">
+                        <button onclick="adminGiveSnacks()" class="cs2-btn text-[11px] py-2 px-2 border-orange-400/60 text-orange-300">
+                            🥨🥤 Хрумки + Газява
+                        </button>
+                        <button onclick="adminGiveFullArsenal()" class="cs2-btn text-[11px] py-2 px-2 border-emerald-400/50 text-emerald-300">
+                            🎒 Полный арсенал
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/75 border border-white/10 rounded-xl p-4 space-y-2.5">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-sky-400 flex items-center gap-1.5 mb-1">
+                        <span>🚜</span> Трактор БЕЛАРУС и Физика
+                    </div>
+
+                    <button onclick="adminSummonAndEnterTractor()" class="cs2-btn w-full text-xs py-2.5 bg-gradient-to-r from-sky-700 to-blue-600 border-sky-300 text-white font-black">
+                        🚜 Заспавнить / Сесть в трактор БЕЛАРУС
+                    </button>
+
+                    <button id="toggle-tractorAutopilot" onclick="toggleAdminCheat('tractorAutopilot')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">🚜 Дрифт-бот на тракторе БЕЛАРУС</div>
+                            <div class="text-[10px] text-slate-400">Трактор сам наваливает боком!</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+
+                    <button id="toggle-moonGravity" onclick="toggleAdminCheat('moonGravity')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">Лунная гравитация (sv_gravity 200)</div>
+                            <div class="text-[10px] text-slate-400">Огромные прыжки и полёты</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+
+                    <button id="toggle-superSpeed" onclick="toggleAdminCheat('superSpeed')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">Супер-скорость (Speedhack x2.5)</div>
+                            <div class="text-[10px] text-slate-400">Мгновенный разгон по карте</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+
+                    <button id="toggle-bigHeads" onclick="toggleAdminCheat('bigHeads')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">Режим «Большие головы» (x3.2)</div>
+                            <div class="text-[10px] text-slate-400">Гигантские головы у всех ботов</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+
+                    <button id="toggle-discoMode" onclick="toggleAdminCheat('discoMode')" class="admin-toggle">
+                        <div>
+                            <div class="text-xs font-bold text-white">Диско-рейв режим (Disco Rave)</div>
+                            <div class="text-[10px] text-slate-400">Неоновый ночной клуб и стробоскопы</div>
+                        </div>
+                        <span class="admin-pill">OFF</span>
+                    </button>
+                </div>
+
+                <div class="bg-slate-900/75 border border-white/10 rounded-xl p-4 flex flex-col justify-between space-y-3">
+                    <div class="space-y-2.5">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-rose-400 flex items-center gap-1.5 mb-1">
+                            <span>🤖</span> Боты, Курицы и Хаос
+                        </div>
+
+                        <button id="toggle-botStop" onclick="toggleAdminCheat('botStop')" class="admin-toggle">
+                            <div>
+                                <div class="text-xs font-bold text-white">Заморозить ботов (bot_stop 1)</div>
+                                <div class="text-[10px] text-slate-400">Боты замирают и не стреляют</div>
+                            </div>
+                            <span class="admin-pill">OFF</span>
+                        </button>
+
+                        <button id="toggle-danceBots" onclick="toggleAdminCheat('danceBots')" class="admin-toggle">
+                            <div>
+                                <div class="text-xs font-bold text-white">Танцующие боты (Dance Party)</div>
+                                <div class="text-[10px] text-slate-400">Боты крутятся и прыгают на месте</div>
+                            </div>
+                            <span class="admin-pill">OFF</span>
+                        </button>
+
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="spawnChickens(12)" class="cs2-btn text-[11px] py-2 px-1 border-amber-400/50 text-amber-200">
+                                🐔 +12 куриц
+                            </button>
+                            <button onclick="clearChickens()" class="cs2-btn text-[11px] py-2 px-1 text-slate-300">
+                                🧹 Убрать (<span id="admin-chicken-count">0</span>)
+                            </button>
+                        </div>
+
+                        <button onclick="adminNukeAllBots()" class="cs2-btn w-full text-xs py-2.5 mt-1 bg-gradient-to-r from-red-700 to-orange-600 border-red-300 text-white font-black">
+                            ☢️ ЯДЕРНЫЙ УДАР (NUKE ALL BOTS)
+                        </button>
+                    </div>
+
+                    <div class="pt-2 border-t border-white/10 space-y-2">
+                        <div class="text-[11px] font-bold uppercase text-sky-300">⚡ Быстрая телепортация</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button onclick="adminTeleport('A')" class="cs2-btn text-[11px] py-2 px-1">Точка A</button>
+                            <button onclick="adminTeleport('B')" class="cs2-btn text-[11px] py-2 px-1">Точка B</button>
+                            <button onclick="adminTeleport('SKY')" class="cs2-btn text-[11px] py-2 px-1 text-amber-300">☁️ В небо</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- СТАРТОВОЕ МЕНЮ / ПАУЗА -->
+    <div id="main-menu" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="cs2-glass w-full max-w-3xl p-6 rounded-2xl border-amber-500/30">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4 mb-5">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 bg-amber-500 text-slate-950 font-black text-xs rounded">CS2</span>
+                        <h1 class="text-2xl sm:text-3xl font-black tracking-wide text-white uppercase">Counter-Strike 2 <span class="cs2-gold">Web Remake</span></h1>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">📸 Фото в 3D-Пространства • ✈️ AC-130 • 🚜 Дрифтующий трактор БЕЛАРУС • 🥨 Хрумки & 🥤 Газява</p>
+                </div>
+                <div class="px-3 py-1.5 bg-slate-900/90 border border-sky-400/50 rounded-lg text-xs font-bold cs2-blue">
+                    PHOTO-TO-3D + AC-130
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+                <div class="bg-slate-900/70 p-4 rounded-xl border border-white/10 space-y-3">
+                    <div class="text-xs uppercase font-extrabold text-amber-400 tracking-wider">Параметры матча</div>
+
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">Выберите сторону:</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-team-ct" onclick="selectTeam('CT')" class="cs2-btn text-xs py-2 border-2 border-amber-400">Спецназ (CT)</button>
+                            <button id="btn-team-t" onclick="selectTeam('T')" class="cs2-btn text-xs py-2">Террористы (T)</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">Сложность ботов:</label>
+                            <select id="select-difficulty" class="w-full bg-slate-800 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                                <option value="easy" selected>Легкий (Комфорт)</option>
+                                <option value="medium">Средний (Баланс)</option>
+                                <option value="hard">Сложный (Ветеран)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">Формат боя:</label>
+                            <select id="select-bot-count" class="w-full bg-slate-800 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                                <option value="3">3 на 3</option>
+                                <option value="5" selected>5 на 5 (Классика)</option>
+                                <option value="7">7 на 7</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">Качество графики (Source 2 Shaders):</label>
+                        <select id="select-graphics" onchange="applyGraphicsQuality()" class="w-full bg-slate-800 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                            <option value="low">Низкое (Максимальный FPS)</option>
+                            <option value="medium">Среднее (Сбалансированное)</option>
+                            <option value="high" selected>Высокое (Мягкие тени + Детализация)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/70 p-4 rounded-xl border border-white/10 flex flex-col justify-between">
+                    <div>
+                        <div class="text-xs uppercase font-extrabold text-sky-400 tracking-wider mb-2">Управление и Фишки</div>
+                        <ul class="text-xs space-y-1.5 text-slate-200">
+                            <li><span class="cs2-blue font-bold">7 / V</span> — Взять <span class="text-sky-300 font-bold">Фотокамеру</span> / Сделать снимок экрана</li>
+                            <li><span class="cs2-blue font-bold">K</span> — Открыть <span class="text-sky-300 font-bold">3D-Студию из фото</span> (генератор 3D-карт)</li>
+                            <li><span class="cs2-gold font-bold">W A S D</span> — Движение / Трактор • <span class="cs2-gold font-bold">G</span> — Трактор <span class="text-sky-300 font-bold">БЕЛАРУС</span></li>
+                            <li><span class="cs2-gold font-bold">6</span> — <span class="text-orange-300 font-bold">Хрумки</span> / <span class="text-emerald-300 font-bold">Газява</span> • <span class="cs2-gold font-bold">1–5</span> — Оружие и C4</li>
+                            <li><span class="cs2-gold font-bold">B / P</span> — Закупка / Админ-панель • <span class="text-rose-400 font-bold">AC130 / Ctrl+Shift+G</span> — Борт AC-130</li>
+                        </ul>
+                    </div>
+
+                    <div class="mt-3 pt-2.5 border-t border-white/10">
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300">Чувствительность мыши:</span>
+                            <span id="sens-val" class="cs2-gold font-bold">1.0</span>
+                        </div>
+                        <input id="sens-slider" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="w-full accent-amber-400">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2.5 justify-end">
+                <button onclick="openPhotoStudioFromMenu()" class="cs2-btn px-4 py-2.5 text-xs sm:text-sm border-sky-400/70 text-sky-300">
+                    📸 Фото в 3D [K]
+                </button>
+                <button onclick="openUpgraderFromMenu()" class="cs2-btn px-4 py-2.5 text-xs sm:text-sm border-emerald-400/60 text-emerald-300">
+                    🎰 Апгрейдер скинов
+                </button>
+                <button onclick="openAdminFromMainMenu()" class="cs2-btn px-4 py-2.5 text-xs sm:text-sm border-amber-400/60 text-amber-300">
+                    👑 Админка [P]
+                </button>
+                <button id="btn-restart-match" onclick="restartFullMatch()" class="cs2-btn hidden">Начать заново</button>
+                <button id="btn-play" disabled onclick="startGame()" class="cs2-btn px-7 py-2.5 text-sm bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black border-amber-300 hover:text-slate-950">
+                    ЗАГРУЗКА…
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- АППРЕЙДЕР СКИНОВ CS2 -->
+    <div id="upgrader-menu" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-5">
+        <div class="cs2-glass w-full max-w-5xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border-emerald-400/40">
+            <div class="flex flex-wrap justify-between items-center gap-3 border-b border-white/15 pb-3.5 mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-amber-500 flex items-center justify-center text-slate-950 text-xl font-black shadow-lg">
+                        🎰
+                    </div>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-black uppercase tracking-wider text-white">
+                            CS2 <span class="cs2-gold">Skin Upgrader</span>
+                        </h2>
+                        <p class="text-xs text-slate-400">Выберите скин и ставку — чем выше ставка в $, тем выше шанс успеха!</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="cs2-glass px-3.5 py-1.5 rounded-xl text-right">
+                        <div class="text-[10px] uppercase text-slate-400">Баланс игрока</div>
+                        <div id="upgrader-money" class="text-xl font-bold font-hud cs2-green leading-none">$800</div>
+                    </div>
+                    <button onclick="toggleUpgraderMenu(false)" class="cs2-btn text-xs py-2 bg-slate-800/90">
+                        ✕ Закрыть
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-7 space-y-3">
+                    <div class="flex flex-wrap gap-1.5" id="upgrader-weapon-tabs">
+                        <button onclick="selectUpgraderWeapon('ak47')" id="upg-tab-ak47" class="cs2-btn text-xs py-1.5 px-3 border-amber-400">АК-47</button>
+                        <button onclick="selectUpgraderWeapon('m4a1s')" id="upg-tab-m4a1s" class="cs2-btn text-xs py-1.5 px-3">M4A1-S</button>
+                        <button onclick="selectUpgraderWeapon('awp')" id="upg-tab-awp" class="cs2-btn text-xs py-1.5 px-3">AWP</button>
+                        <button onclick="selectUpgraderWeapon('deagle')" id="upg-tab-deagle" class="cs2-btn text-xs py-1.5 px-3">Deagle</button>
+                        <button onclick="selectUpgraderWeapon('pistol')" id="upg-tab-pistol" class="cs2-btn text-xs py-1.5 px-3">USP-S</button>
+                        <button onclick="selectUpgraderWeapon('knife')" id="upg-tab-knife" class="cs2-btn text-xs py-1.5 px-3">Нож</button>
+                    </div>
+
+                    <div id="upgrader-skins-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[370px] overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="lg:col-span-5 bg-slate-900/75 border border-white/10 rounded-xl p-4 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs uppercase font-bold text-slate-400">Цель апгрейда</span>
+                            <span id="upg-target-rarity" class="text-[11px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-800 text-amber-300">Covert</span>
+                        </div>
+
+                        <div id="upg-target-card" class="p-3.5 rounded-xl bg-slate-950/80 border border-white/15 flex items-center gap-3">
+                            <div id="upg-color-swatch" class="w-12 h-12 rounded-lg border border-white/25 shrink-0 shadow-lg"></div>
+                            <div class="min-w-0 flex-1">
+                                <div id="upg-target-name" class="text-base font-extrabold text-white truncate">AK-47 | Императрица</div>
+                                <div id="upg-target-base-price" class="text-xs text-slate-400">Базовая ценность: $2400</div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-300 font-semibold">Ваша ставка ($):</span>
+                                <span id="upg-bet-display" class="font-hud text-base font-bold cs2-gold">$500</span>
+                            </div>
+                            <input id="upg-bet-slider" type="range" min="100" max="5000" step="100" value="500" oninput="onUpgraderBetChange()" class="w-full accent-emerald-400">
+                            <div class="grid grid-cols-4 gap-1.5 mt-2">
+                                <button onclick="setUpgraderBetPct(0.25)" class="cs2-btn text-[11px] py-1 px-2">25%</button>
+                                <button onclick="setUpgraderBetPct(0.5)" class="cs2-btn text-[11px] py-1 px-2">50%</button>
+                                <button onclick="setUpgraderBetPct(0.85)" class="cs2-btn text-[11px] py-1 px-2">85%</button>
+                                <button onclick="setUpgraderBetPct(1.0)" class="cs2-btn text-[11px] py-1 px-2 text-emerald-300">MAX</button>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-950/85 border border-white/10 rounded-xl p-3 space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-xs text-slate-400">Шанс выбить скин:</span>
+                                <span id="upg-chance-text" class="text-xl font-bold font-hud cs2-green">20.8%</span>
+                            </div>
+                            <div class="relative w-full h-4 bg-slate-800 rounded-full overflow-hidden border border-white/10">
+                                <div id="upg-chance-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150" style="width: 20.8%;"></div>
+                                <div id="upg-needle" class="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_8px_#fff] transition-none" style="left: 0%;"></div>
+                            </div>
+                            <div id="upg-result-msg" class="text-xs font-bold text-center min-h-[18px] text-slate-300">
+                                Нажмите «Апгрейд», чтобы испытать удачу!
+                            </div>
+                        </div>
+
+                        <button id="btn-run-upgrade" onclick="runSkinUpgrade()" class="cs2-btn w-full py-3 text-sm bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black border-emerald-200 hover:text-slate-950">
+                            ⚡ СДЕЛАТЬ АППРЕЙД
+                        </button>
+                    </div>
+
+                    <div class="pt-3 border-t border-white/10">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-[11px] uppercase font-bold text-amber-400">Выбитые скины (<span id="upg-owned-count">0</span>)</span>
+                            <span class="text-[10px] text-slate-400">Кликните, чтобы надеть</span>
+                        </div>
+                        <div id="upg-owned-list" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                            <span class="text-xs text-slate-500">Пока нет выбитых скинов. Выбейте первый!</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
