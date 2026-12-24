@@ -661,7 +661,7 @@ function renderSubgenres() {
     renderSubgenres();
     renderList();
   };
-  const header = el('div','sub-heading');
+  const header = el('div','win sub-heading');
   header.append(el('strong','','Поджанры'),clear);
   const grid = el('div','sub-grid');
   box.append(header,grid);
@@ -672,17 +672,19 @@ function renderSubgenres() {
     row.append(el('b','',parent));
     const selected = selectedSubs.get(parent) || new Set();
     for (const name of [...names].sort((a,b)=>a.localeCompare(b,'ru'))) {
-      const button = el('button','',name);
-      button.setAttribute('aria-pressed',String(selected.has(name)));
-      button.onclick = () => {
-        if (selected.has(name)) selected.delete(name);
-        else selected.add(name);
+      const label = el('label');
+      const check = el('input');
+      check.type = 'checkbox';
+      check.checked = selected.has(name);
+      check.onchange = () => {
+        if (check.checked) selected.add(name);
+        else selected.delete(name);
         if (selected.size) selectedSubs.set(parent,selected);
         else selectedSubs.delete(parent);
-        button.setAttribute('aria-pressed',String(selected.has(name)));
         refresh();
       };
-      row.append(button);
+      label.append(check, name);
+      row.append(label);
     }
     grid.append(row);
   }

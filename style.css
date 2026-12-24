@@ -669,29 +669,37 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 .admin .format-tools .tool-code {font-family:monospace}
 .admin .format-tools .tool-clear {margin-left:auto}
 .admin .format-field>small {color:#a00}
-#tabs .tab, #subgenres button {
-  cursor:pointer; font-family:inherit; overflow-wrap:anywhere; max-width:100%;
+#tabs .tab {
+  cursor:pointer; max-width:100%; font: bold 12px Tahoma,Arial,sans-serif;
+  background:silver; border:2px outset white; color:black;
 }
-#tabs .tab {margin:0; padding:5px 8px; border-radius:4px}
+#tabs .tab:hover {background:#ffefab}
+#tabs .tab.on, #tabs .tab:active {
+  background:navy; color:white; border-style:inset;
+}
 #catlist .selected-genre {font-weight:bold; background:#ffec95}
-#subgenres {margin:8px 0; padding:8px; background:#edf4ff; border:1px solid #97afd1; border-radius:6px}
-.sub-heading {display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--dark); margin-bottom:6px}
-.sub-clear {margin-left:auto; border:0; background:transparent; color:var(--link); text-decoration:underline}
-.sub-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:6px}
-.sub-row {
-  display:flex; flex-wrap:wrap; align-content:flex-start; gap:5px; padding:7px;
-  background:white; border:1px solid #c3d4ed; border-radius:5px;
+#subgenres {margin:6px 0; background:silver; border:3px ridge #ddd}
+.sub-heading {display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-height:20px; padding:2px 4px}
+.sub-clear {
+  margin-left:auto; cursor:pointer; border:2px outset white; background:silver;
+  font:bold 11px Tahoma,Arial,sans-serif; padding:1px 5px;
 }
-.sub-row b {width:100%; font-size:12px; color:var(--dark); overflow-wrap:anywhere}
-.sub-row button {
-  padding:5px 9px; border:1px solid #95b1d8; border-radius:14px;
-  background:#f3f8ff; color:#143e76; font-size:12px;
+.sub-clear:active {border-style:inset}
+.sub-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));
+  margin:4px; border:2px inset white; background:white;
 }
-.sub-row button:hover, #tabs .tab:not(.on):hover {background:#fff4c0}
-.sub-row button[aria-pressed=true] {color:white; background:#174f98; border-color:#123a7a}
-.sub-row button[aria-pressed=true]::before {content:'✓ '}
+.sub-row {padding:3px 6px; border:1px solid #dedede; overflow-wrap:anywhere}
+.sub-row b {display:block; color:navy; font:bold 12px Tahoma,Arial,sans-serif}
+.sub-row label {
+  display:flex; align-items:center; gap:4px; cursor:pointer; min-height:22px;
+  font:12px Tahoma,Arial,sans-serif;
+}
+.sub-row input {margin:2px; accent-color:navy; cursor:pointer; flex:none}
+.sub-row label:hover {background:#ffefab}
+.sub-row label:has(:checked) {background:navy; color:white}
 @media (pointer:coarse) {
-  #tabs .tab, #subgenres button {min-height:36px}
+  #tabs .tab, .sub-row label, .sub-clear {min-height:36px}
 }
 #game-genres .genre-row {margin:9px 0;padding:9px;border:1px solid #a3b7d3;background:#f1f6ff;min-width:0}
 #game-genres .genre-row>label {margin:8px 0 2px}
@@ -706,6 +714,6 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 
 .admin #task-list label {flex:1;min-width:0}
 .admin #task-list>div {gap:4px;padding:5px 0;border-bottom:1px dotted #97afd1}
-.admin .new-controls {margin:8px 0;padding:6px 10px;background:#fff6d2;border:1px solid #ddb354}
-.admin .new-controls label {flex:none;color:#a22600;font-weight:bold}
-.admin #quick-new:disabled {opacity:.55;cursor:default}
+.admin .new-controls {margin:8px 0;padding:5px;background:silver;border:2px inset white;align-items:center}
+.admin .new-controls label {flex:none;color:#c00;font:bold 14px Tahoma,Arial,sans-serif}
+.admin #quick-new {background:#ffcf53}
