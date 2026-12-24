@@ -125,7 +125,8 @@
         "file": "games/Proxy_Doll/v0.2.1/index.html",
         "link": {
           "site": "itch.io",
-          "url": "https://myjuovertime.itch.io/proxy-doll"
+          "url": "https://myjuovertime.itch.io/proxy-doll",
+          "newWindow": false
         }
       }
     ],
