@@ -323,7 +323,7 @@ function showGameSource() {
 }
 field('by-link').onchange = showGameSource;
 
-function gameLink() {
+async function gameLink() {
   let url = field('link-url').value.trim();
   if (/^<iframe\b/i.test(url)) {
     const template = document.createElement('template');
@@ -336,8 +336,43 @@ function gameLink() {
     field('link-url').focus();
     throw Error('Введите ссылку http:// или https:// либо iframe с таким адресом.');
   }
-  return {site:field('link-site').value.trim(),url:new URL(url).href,newWindow:field('link-window').checked};
+  const parsed = new URL(url);
+  const build = /^\/html\/(\d+)\//.exec(parsed.pathname);
+  if (build && ['html-classic.itch.zone','html.itch.zone'].includes(parsed.hostname)) {
+    parsed.href = 'https://itch.io/embed-upload/'+build[1];
+  }
+  const newWindow = field('link-window').checked;
+  const link = {site:field('link-site').value.trim(),url:parsed.href,newWindow};
+  if (!newWindow && /^[a-z0-9-]+\.itch\.io$/i.test(parsed.hostname)) {
+    const page = 'https://'+parsed.hostname+parsed.pathname;
+    notice('Ищем браузерную сборку на itch.io…');
+    const response = await fetch('https://wyaaruqfdavgrvhbjuom.supabase.co/functions/v1/itch-player',{
+      method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000),
+      headers:{'Content-Type':'application/json','X-Admin-Token':token},
+      body:JSON.stringify({page})
+    });
+    const {upload} = await response.json();
+    if (!response.ok || !/^\d+$/.test(upload)) {
+      gamePage('files');
+      if (response.status===403) throw Error('Не удалось подтвердить права администратора.');
+      throw Error('Не удалось найти плеер itch.io. Вставьте iframe игры или включите открытие в новом окне.');
+    }
+    return {...link,page,url:'https://itch.io/embed-upload/'+upload};
+  }
+  if (!newWindow && /(^|\.)itch\.io$/.test(parsed.hostname) && !/^https:\/\/itch\.io\/embed-upload\/\d+\/?(?:[?#]|$)/.test(parsed.href)) {
+    gamePage('files');
+    field('link-url').focus();
+    throw Error('Для плеера нужен адрес itch.io/embed-upload/ или iframe браузерной сборки. Страницу автора можно открыть в новом окне.');
+  }
+  const old = current()?.versions[selectedVersion]?.link;
+  if (old?.url===link.url && old.page) link.page = old.page;
+  return link;
 }
+field('link-url').addEventListener('input',()=>{
+  if (/https?:\/\/(?:[a-z0-9-]+\.itch\.io|itch\.io\/embed-upload|html(?:-classic)?\.itch\.zone\/html)\//i.test(field('link-url').value)) {
+    field('link-window').checked = false;
+  }
+});
 
 function buildGamePage(title,{site,url}) {
   const escape = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -414,7 +449,7 @@ function folderName(text) {
   return text.normalize('NFC').replace(/[^\p{L}\p{N}._-]+/gu,'_').replace(/^[._-]+|[._-]+$/g,'').slice(0,80);
 }
 async function uploadGame(tree,version,game,all) {
-  const link = field('by-link').checked ? gameLink() : null;
+  const link = field('by-link').checked ? await gameLink() : null;
   const files = link ? [] : gameFiles();
   if (!link && !files.length) {
     if (version.link) {
@@ -664,6 +699,44 @@ async function readArticles(tree,pendingImages) {
   return articles;
 }
 field('addNews').onclick = () => field('news').prepend(article({date:new Date().toLocaleDateString('ru-RU'),text:''}));
+function galleryRow(item={}) {
+  const row = document.createElement('fieldset');
+  const title = control(row,'Название',item.title || '');
+  title.required = true;
+  title.maxLength = 120;
+  const type = control(row,'Раздел','','select');
+  type.add(new Option('Фото','photo'));
+  type.add(new Option('Скриншоты','screen'));
+  type.add(new Option('Видео','video'));
+  type.value = item.kind || 'photo';
+  imagePicker(row,item.src || '','Выберите файл',true);
+  row.onchange = event=>{
+    if (!event.target.matches('input[type=file],.media-file')) return;
+    const file = row.querySelector('[type=file]').files[0];
+    const path = row.querySelector('.media-file').value;
+    if (file ? file.type==='video/mp4' : /\.mp4$/i.test(path)) type.value = 'video';
+    else if (type.value==='video') type.value = 'photo';
+  };
+  rowActions(row);
+  return row;
+}
+field('addGallery').onclick = ()=>field('gallery').prepend(galleryRow());
+async function readGallery(tree,pending) {
+  const items = [];
+  for (const row of field('gallery').children) {
+    const title = row.querySelector('input').value.trim();
+    const kind = row.querySelector('select').value;
+    const src = await imagePath(row,'gallery',tree,pending);
+    const video = pending.get(src)?.type==='video/mp4' || /\.mp4$/i.test(src);
+    if (!title || !src || video!==(kind==='video')) {
+      if (pending.preview) continue;
+      refreshList('gallery',items.length);
+      throw Error('Проверьте название, раздел и файл материала №'+(items.length+1)+'.');
+    }
+    items.push({title,kind,src});
+  }
+  return items;
+}
 const tabs = {showGames:'editor',showContent:'content',showAds:'ad-editor'};
 for (const [button,form] of Object.entries(tabs)) {
   field(button).onclick = () => {
@@ -671,9 +744,8 @@ for (const [button,form] of Object.entries(tabs)) {
       field(target).hidden = target!==form;
       field(id).setAttribute('aria-pressed',String(id===button));
     }
-    field('showNews').setAttribute('aria-pressed','false');
-    field('showInbox').setAttribute('aria-pressed','false');
-    if (button==='showContent' && ['alerts','news'].includes(field('area').value)) {
+    for (const id of Object.values(sections)) field(id).setAttribute('aria-pressed','false');
+    if (button==='showContent' && sections[field('area').value]) {
       field('area').value = previousArea;
       showArea();
     }
@@ -684,10 +756,10 @@ let previousArea = 'SITE';
 let content;
 let images;
 const uploadedImages = new Map();
-field('showInbox').onclick = () => openSection('alerts');
-field('showNews').onclick = () => openSection('news');
+const sections = {alerts:'showInbox',news:'showNews',gallery:'showGallery'};
+for (const [section,id] of Object.entries(sections)) field(id).onclick = () => openSection(section);
 function openSection(section) {
-  if (!['alerts','news'].includes(field('area').value)) previousArea = field('area').value;
+  if (!sections[field('area').value]) previousArea = field('area').value;
   field('editor').hidden = field('ad-editor').hidden = true;
   field('content').hidden = false;
   field('area').value = section;
@@ -943,6 +1015,7 @@ async function setupContent() {
   renderInbox();
   for (const id of ['ticker','weather','support','jokes','horoscopes','question','answers','thanks','title','description','caption','gameMessage']) previewText(field(id));
   field('news').replaceChildren(...content.news.map(article));
+  field('gallery').replaceChildren(...(content.gallery || []).map(galleryRow));
   field('headings').replaceChildren();
   for(const [id,label] of Object.entries(labels)) {
     const input = control(field('headings'),label,content.headings[id]);
@@ -1038,6 +1111,7 @@ async function saveContent(preview=false) {
     case 'headings':
       for (const id of Object.keys(labels)) next.headings[id] = field('heading-'+id).value.trim();
       break;
+    case 'gallery': next.gallery = await readGallery(tree,pendingImages); break;
     case 'news': next.news = await readArticles(tree,pendingImages); break;
     default:
       next.design ||= {};
@@ -1052,7 +1126,7 @@ async function saveContent(preview=false) {
     images.push(path);
     uploadedImages.set(path,file);
   }
-  if (area==='news' || area==='alerts') {
+  if (sections[area]) {
     const index = field(area+'-pick').selectedIndex;
     releaseMedia(field(area));
     if (area==='alerts') {
@@ -1061,7 +1135,7 @@ async function saveContent(preview=false) {
       const alert = current()?.alert;
       field('removeAlertLabel').hidden = !alert;
       field('lastAlert').textContent = alert ? 'Предыдущее сообщение: '+alert.text : '';
-    } else field(area).replaceChildren(...content.news.map(article));
+    } else field(area).replaceChildren(...content[area].map(area==='gallery' ? galleryRow : article));
     refreshList(area,index);
   }
   markSections(area);
@@ -1115,7 +1189,7 @@ async function imagePath(row,directory,tree,pendingImages) {
     return url;
   }
   if(file) {
-    const ext = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif','video/mp4':directory==='ads'?'mp4':null}[file.type];
+    const ext = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif','video/mp4':directory==='ads'||directory==='gallery'?'mp4':null}[file.type];
     if (!ext) throw Error('Проверьте формат файла.');
     img = directory+'/'+crypto.randomUUID()+'.'+ext;
     tree.push(await upload(file,img));
@@ -1470,6 +1544,8 @@ function schedulePreview() {
       }
       for (const game of draft.catalog) game.cover = local(game.cover);
       for (const story of snapshot.news) story.image = local(story.image);
+      for (const item of snapshot.gallery || []) item.src = local(item.src);
+      snapshot.previewGallery = !field('content').hidden && field('area').value==='gallery';
       for (const group of Object.values(snapshot.ads)) {
         for (const ad of group.variants || [group]) ad.img = local(ad.img);
       }
@@ -1549,7 +1625,7 @@ function showCover() {
 }
 field('cover').onchange = showCover;
 
-const lists = ['links','news','alerts'];
+const lists = ['links','news','alerts','gallery'];
 function refreshList(id,index) {
   const rows = [...field(id).children];
   const picker = field(id+'-pick');
@@ -1573,7 +1649,7 @@ function showText() {
 }
 function showArea() {
   const id = field('area').value;
-  const separate = {alerts:'showInbox',news:'showNews'}[id];
+  const separate = sections[id];
   field('area-label').hidden = !!separate;
   if (!field('content').hidden) {
     for (const button of field('controls').querySelectorAll('button:not(#logout)')) {
@@ -1595,7 +1671,7 @@ function setupSections() {
   field('text-pick').onchange = showText;
   for (const option of field('area').options) {
     option.dataset.title = option.text;
-    option.hidden = ['news','alerts'].includes(option.value);
+    option.hidden = !!sections[option.value];
   }
   showArea();
   showText();
@@ -1605,7 +1681,7 @@ function setupSections() {
     refreshList(id,0);
     picker.onchange = () => refreshList(id,picker.selectedIndex);
     box.oninput = () => refreshList(id,picker.selectedIndex);
-    const add = field({links:'addLink',news:'addNews',alerts:'addAlert'}[id]);
+    const add = field({links:'addLink',news:'addNews',alerts:'addAlert',gallery:'addGallery'}[id]);
     const create = add.onclick;
     add.onclick = () => {
       create();

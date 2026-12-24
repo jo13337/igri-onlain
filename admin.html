@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self'; frame-src 'self'; media-src 'self' blob:; connect-src https://api.github.com https://wyaaruqfdavgrvhbjuom.supabase.co/functions/v1/portal-data; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self'; frame-src 'self'; media-src 'self' blob:; connect-src https://api.github.com https://wyaaruqfdavgrvhbjuom.supabase.co/functions/v1/portal-data https://wyaaruqfdavgrvhbjuom.supabase.co/functions/v1/itch-player; base-uri 'none'; form-action 'none'">
 <title>Управление играми • Igri Onlain</title>
-<link rel="stylesheet" href="style.css?v=136">
+<link rel="stylesheet" href="style.css?v=137">
 <main class="admin">
 <a href="./">← Igri Onlain</a>
 <h1>Igri Onlain :: Админка</h1>
@@ -20,6 +20,7 @@
 <button type="button" id="showGames">Игры и версии</button>
 <button type="button" id="showContent">Сайт</button>
 <button type="button" id="showNews">Новости</button>
+<button type="button" id="showGallery">Галерея</button>
 <button type="button" id="showInbox">✉ Входящие</button>
 <button type="button" id="showAds">Реклама</button>
 <button type="button" id="logout">Выйти</button>
@@ -38,6 +39,11 @@
 <small id="format-help">Выделите текст и выберите оформление под полем. Ctrl+B, Ctrl+I и Ctrl+U работают с клавиатуры.</small>
 <fieldset data-section="SITE" data-title="Название и тексты" hidden disabled>
 <label>Поле<select id="text-pick"></select></label><div id="texts"></div><div id="captions"></div>
+</fieldset>
+<fieldset data-section="gallery" data-title="Галерея" hidden disabled>
+<div class="ad-line"><label>Материал<select id="gallery-pick"></select></label><button type="button" id="addGallery">+ Добавить материал</button></div>
+<small>Фото, скриншоты и видео до 20 МБ. Форматы JPG, PNG, WebP, GIF и MP4. После публикации материалы доступны всем.</small>
+<div id="gallery"></div>
 </fieldset>
 <fieldset data-section="news" data-title="Новости" hidden disabled>
 <div class="ad-line"><label>Запись<select id="news-pick"></select></label><button type="button" id="addNews">+ Новость</button></div><div id="news"></div>
@@ -143,7 +149,7 @@
 <label>Сайт<input id="link-site" maxlength="100" placeholder="Например, itch.io"></label>
 <label>Ссылка<input id="link-url" placeholder="https://… или код iframe"></label>
 <label><input id="link-window" type="checkbox" checked> Открывать в новом окне по умолчанию</label>
-<small>Снимите галочку, чтобы запускать эту версию в плеере сайта.</small>
+<small>Для itch.io вставьте адрес страницы игры или код iframe. При публикации Supabase проверит токен администратора через GitHub и найдёт браузерную сборку.</small>
 </fieldset>
 <fieldset id="file-source"><legend>Файлы версии</legend>
 <label>Один HTML<input id="html" type="file" accept=".html,.htm"></label>
@@ -164,4 +170,4 @@
 </section>
 <label><input id="notifyGame" type="checkbox"> Сообщить игрокам об обновлении</label>
 <div class="publish-actions"><button type="button" id="next-files">Далее → Версия</button><button class="primary">Опубликовать игру</button></div></form>
-</main><script src="config.js?v=132"></script><script src="portal.js?v=132"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=136"></script><script src="manage.js?v=135"></script><script src="game-draft.js?v=132"></script></html>
+</main><script src="config.js?v=132"></script><script src="portal.js?v=132"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=137"></script><script src="manage.js?v=135"></script><script src="game-draft.js?v=132"></script></html>

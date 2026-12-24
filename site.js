@@ -19,6 +19,8 @@ async function start() {
     if (!response.ok) throw Error(path);
     return response.json();
   }));
+  await portalStorage.pending;
+  const updateGallery = setupGallery(content,isPreview);
   const makeCard = (game,index) => ({
     ...game, file:game.versions.find(v=>v.file===game.defaultFile)?.file || game.versions[0].file,
     genres:gameGenres(game),
@@ -126,14 +128,14 @@ async function start() {
 function $(id) { return document.getElementById(id) || document.createElement("div"); }
 function load(key, def) {
   try {
-    const value = JSON.parse(localStorage.getItem(key));
+    const value = JSON.parse(portalStorage.get(key));
     if (value === null) return def;
     if (def === null) return Number.isInteger(value) ? value : def;
     if (typeof value !== typeof def || Array.isArray(value) !== Array.isArray(def)) return def;
     return value;
   } catch (e) { return def; }
 }
-function save(key, val) { if (isPreview) return; try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+function save(key, val) { portalStorage.set(key,JSON.stringify(val)); }
 function el(tag, cls, text) {
   var e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -175,6 +177,14 @@ $("ticker-text").setAttribute("scrollamount", SETTINGS.tickerSpeed);
 
 /* ---------- состояние ---------- */
 var prefs = isPreview ? {} : load("io_prefs", {});
+const legacyLast = prefs.lastGame;
+if (Object.hasOwn(prefs,'lastGame')) {
+  delete prefs.lastGame;
+  if (portalStorage.allows('history') && legacyLast) save('io_last',legacyLast);
+  save('io_prefs',prefs);
+}
+$('adult-remember').disabled = !portalStorage.allows('adult');
+$('adult-storage-hint').hidden = !$('adult-remember').disabled;
 var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function savePref(k, v) { prefs[k] = v; save("io_prefs", prefs); }
 function applyQuiet() {
@@ -278,6 +288,7 @@ window.addEventListener('storage', event => {
 });
 
 function refreshCatalog(next,data) {
+  updateGallery(data.gallery);
   const json = JSON.stringify(next);
   const newsChanged = JSON.stringify(data.news)!==JSON.stringify(content.news);
   const pollChanged = JSON.stringify(data.poll)!==JSON.stringify(content.poll);
@@ -319,7 +330,7 @@ function refreshCatalog(next,data) {
   $('again').hidden = true;
   $('again').onclick = null;
   $('again').textContent = '';
-  lastPlayed(getGame(prefs.lastGame));
+  lastPlayed(getGame(load('io_last','')));
   recentGames();
   voting.updateGames(next);
   syncPlays();
@@ -341,12 +352,10 @@ window.addEventListener('message', event => {
   const port = event.ports[0];
   if (event.data !== 'jojochess-storage' || !port) return;
   const values = {};
-  try {
-    for (const key of chessKeys) values[key] = localStorage.getItem(key);
-  } catch { /* В приватном режиме настройки останутся в памяти игры. */ }
+  for (const key of chessKeys) values[key] = portalStorage.get(key);
   port.onmessage = ({data}) => {
     if (!chessKeys.has(data?.key) || typeof data.value !== 'string' || data.value.length > 1024) return;
-    try { localStorage.setItem(data.key, data.value); } catch { /* Хранилище недоступно. */ }
+    portalStorage.set(data.key, data.value);
   };
   port.postMessage(values);
 });
@@ -357,7 +366,7 @@ function lastPlayed(g) {
   $('again').append(': ',formatted(el('span'),g.title));
   $("again").onclick = function () { play(g); };
 }
-lastPlayed(getGame(prefs.lastGame));
+lastPlayed(getGame(load('io_last','')));
 function recentGames() {
   const games = load('io_recent',[]).map(getGame).filter(Boolean);
   $('history').hidden = !games.length;
@@ -370,7 +379,7 @@ function recentGames() {
 }
 $('clear-recent').onclick = () => {
   save('io_recent',[]);
-  savePref('lastGame',null);
+  save('io_last','');
   $('again').hidden = true;
   recentGames();
 };
@@ -391,19 +400,30 @@ function openGameWindow(url) {
   tab.location.replace(url);
   return true;
 }
-function play(g, inline=false) {
+function play(g, {inline=false, count=false, allowedOnce=false}={}) {
   if (!g || g.file === "about:blank") return;
   $("popup-bg").style.display = "none";
   if (isRestrictedGame(g) && !rememberAdult && state.cat!==adult) return;
   if (g.detailsOnly) { location.href = g.details; return; }
+  const link = gameLinkFor(g);
+  const embedded = /^https:\/\/itch\.io\/embed-upload\/\d+\/?(?:[?#]|$)/i.test(link?.url);
+  if (embedded && !allowedOnce && !portalStorage.allows('itch')) {
+    const prompt = $('itch-prompt');
+    prompt.returnValue = '';
+    prompt.onclose = () => {
+      if (prompt.returnValue==='allow') play(g,{inline,count,allowedOnce:true});
+    };
+    prompt.showModal();
+    return;
+  }
+  if (count) syncPlays(g.id);
   if (!isRestrictedGame(g)) {
-    savePref("lastGame", g.id);
+    save('io_last',g.id);
     save('io_recent',[g.id,...load('io_recent',[]).filter(id=>id!==g.id)].slice(0,8));
     recentGames();
     lastPlayed(g);
   }
 
-  const link = gameLinkFor(g);
   if (link && link.newWindow !== false && !inline && openGameWindow(link.url)) {
     renderAll();
     return;
@@ -412,7 +432,9 @@ function play(g, inline=false) {
   currentGame = g;
   playerFavLabel();
   formatted($("player-title"),g.title);
-  $("player-frame").src = currentFile;
+  const frame = $('player-frame');
+  frame.sandbox = 'allow-scripts allow-pointer-lock allow-modals'+(embedded ? ' allow-same-origin' : '');
+  frame.src = currentFile;
   $("player-bg").style.display = "block";
   document.body.style.overflow = "hidden";
   try { history.replaceState(null, "", "#play=" + encodeURIComponent(g.id)); } catch (e) {}
@@ -432,6 +454,7 @@ function closePlayer() {
 $("player-close").onclick = function (e) { e.preventDefault(); closePlayer(); };
 $("player-bg").onclick = function (e) { if (e.target === this) closePlayer(); };
 document.addEventListener("keydown", function (e) {
+  if (document.querySelector("dialog[open]")) return;
   if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && SHOW.search &&
       !e.target.matches('input,textarea,select') && $('player-bg').style.display !== 'block') {
     e.preventDefault();
@@ -444,7 +467,10 @@ document.addEventListener("keydown", function (e) {
 });
 $("player-new").onclick = function (e) {
   e.preventDefault();
-  if (currentGame && openGameWindow(currentFile) && currentFile!==currentGame.file) closePlayer();
+  if (!currentGame) return;
+  const page = gameLinkFor(currentGame)?.page;
+  const url = page && safeLink(page) ? page : currentFile;
+  if (openGameWindow(url) && currentFile!==currentGame.file) closePlayer();
 };
 function playerFavLabel() {
   $("player-fav").textContent = currentGame && favs.indexOf(currentGame.id) >= 0 ? "★ В избранном" : "☆ В избранное";
@@ -514,8 +540,7 @@ function card(g) {
   pb.href = "#";
   pb.onclick = function (e) {
     e.preventDefault();
-    if (g.file!=='about:blank' && !g.detailsOnly) syncPlays(g.id);
-    play(g);
+    play(g,{count:true});
   };
   var fb = el("a", "fav" + (favs.indexOf(g.id) >= 0 ? " on" : ""), favs.indexOf(g.id) >= 0 ? "★ в избранном" : "☆ в избранное");
   fb.href = "#";
@@ -547,9 +572,9 @@ function card(g) {
     const link = gameLinkFor(g);
     const opensWindow = link && link.newWindow !== false;
     var nb = el("a", "fav", opensWindow ? "На сайте" : "↗ в окне");
-    nb.href = link?.url || g.file;
+    nb.href = link?.page && safeLink(link.page) ? link.page : link?.url || g.file;
     if (opensWindow) {
-      nb.onclick = e => { e.preventDefault(); play(g,true); };
+      nb.onclick = e => { e.preventDefault(); play(g,{inline:true}); };
     } else {
       nb.target = "_blank"; nb.rel = "noopener";
     }
@@ -985,13 +1010,12 @@ document.querySelectorAll(".ad[data-slot]").forEach(function (box) {
   let index = group.fixed || 0;
   if (group.rotate && variants.length>1) {
     const key = 'io-ad-'+slot;
-    let previous;
-    try { previous = sessionStorage.getItem(key); } catch {}
+    const previous = portalStorage.get(key,true);
     const choices = variants.filter(item=>(item.img || item.html || '')!==previous);
     const pool = choices.length ? choices : variants;
     const selected = isPreview ? variants[index] || variants[0] : pool[rnd(pool.length)];
     index = variants.indexOf(selected);
-    if (!isPreview) try { sessionStorage.setItem(key,selected.img || selected.html || ''); } catch {}
+    portalStorage.set(key,selected.img || selected.html || '',true);
   }
   const ad = variants[index] || variants[0] || {};
   if (ad.html) {
@@ -1096,13 +1120,12 @@ setupSeasons(SETTINGS,SHOW,reduceMotion);
 })();
 
 /* ---------- попап ---------- */
-var popupSeen = false;
-try { popupSeen = sessionStorage.getItem("io_popup") === "1"; } catch (e) {}
+const popupSeen = portalStorage.get("io_popup",true) === "1";
 if (!isPreview && SETTINGS.popupDelaySec && !popupSeen && $("popup-bg").querySelector(".ad")) {
   setTimeout(function () {
-    if (prefs.quiet || !$("celebration").hidden || !$("popup-bg").querySelector(".ad") || $("player-bg").style.display === "block") return;
+    if (document.querySelector("dialog[open]") || prefs.quiet || !$("celebration").hidden || !$("popup-bg").querySelector(".ad") || $("player-bg").style.display === "block") return;
     $("popup-bg").style.display = "block";
-    try { sessionStorage.setItem("io_popup", "1"); } catch (e) {}
+    portalStorage.set("io_popup","1",true);
   }, SETTINGS.popupDelaySec * 1000);
 }
 $("popup-close").onclick = function (e) { e.preventDefault(); $("popup-bg").style.display = "none"; };

@@ -10,7 +10,7 @@
 <meta property="og:title" content="igriOnlain - Лучшие мини игры онлайн БЕСПЛАТНО!!!">
 <meta property="og:description" content="IgriOnlain - бесплатные мини-игры прямо в браузере. Без регистрации и СМС.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=134">
+<link rel="stylesheet" href="style.css?v=137">
 </head>
 <body>
 
@@ -63,6 +63,8 @@
     <button type="button" class="btn btn-s" aria-pressed="false" id="quiet">☾ Тихий режим</button>
     <a href="#countdowns" class="clock-link">⏳ До праздников ↓</a>
     <a href="#news" id="news-link">↓ Новости</a>
+    <a href="#gallery" id="gallery-link">▣ Галерея</a>
+    <button class="btn btn-s" id="cookie-open">Настройки cookie</button>
   </div>
   <div id="mail" class="box" hidden>
     <div class="box-title">Входящие</div>
@@ -149,6 +151,7 @@
             <b id="adult-title">Раздел 18+ · Решите пример</b>
             <p><label><input type="checkbox" id="adult-confirm" required> Мне исполнилось 18 лет</label></p>
             <p><label><input type="checkbox" id="adult-remember"> Запомнить на этом устройстве</label><br>
+            <small id="adult-storage-hint" hidden>Включите запоминание 18+ в настройках cookie.</small>
             <small>Игры 18+ появятся в общем каталоге и жанрах для всех, кто пользуется этим браузером. Отключить можно кнопкой «Скрыть 18+».</small></p>
             <p><label><span id="adult-task"></span> <input id="adult-answer" type="number" min="0" max="10" required autofocus inputmode="numeric"></label></p>
             <p id="adult-error" role="alert"></p>
@@ -165,6 +168,11 @@
 
         <div class="ad" data-slot="banner2"></div>
 
+        <details id="gallery" class="album">
+          <summary class="win">▣ Галерея фанатов</summary>
+          <div id="album-tabs" class="tabs"></div>
+          <div id="album-items"></div>
+        </details>
         <details id="news" data-block="news" open>
           <summary id="news-title"></summary>
           <p>Нажмите 👍 или 👎 под новостью.</p>
@@ -256,6 +264,37 @@
 
 <button class="btn" id="btn-top" data-btn="scrollTop">↑ Наверх</button>
 
+<dialog id="cookies" class="retro-dialog" aria-labelledby="cookie-title">
+  <div class="win" id="cookie-title">Настройки Интернета — Cookie</div>
+  <form method="dialog">
+    <b>Что запоминать на этом компьютере или телефоне?</b>
+    <p>Cookie <code>io_consent</code> хранит ваш выбор 180 дней. Остальные данные сайт сохраняет в хранилище браузера только с вашего разрешения.</p>
+    <fieldset><legend>Сохранение данных и разрешения</legend>
+      <label><input type="checkbox" value="settings"> Оформление, устройство, сортировку и вид каталога</label>
+      <label><input type="checkbox" value="favorites"> Избранные игры</label>
+      <label><input type="checkbox" value="history"> Недавние игры и число посещений</label>
+      <label><input type="checkbox" value="mail"> Прочитанные сообщения и настройки уведомлений</label>
+      <label><input type="checkbox" value="chess"> Настройки и рекорды «Шахмат ДЖО»</label>
+      <label><input type="checkbox" value="adult"> Выбор «Запомнить» в разделе 18+</label>
+      <label><input type="checkbox" value="ads"> Показанные баннеры до закрытия вкладки</label>
+      <label><input type="checkbox" value="itch"> Загружать плеер itch.io без повторного запроса</label>
+    </fieldset>
+    <p>При отключении категории сайт удалит её ранее разрешённые данные. У внешних игр свои настройки cookie.</p>
+    <div class="retro-actions"><button value="none">Только необходимые</button><button value="save">Сохранить выбор</button><button value="all">Разрешить все</button></div>
+  </form>
+</dialog>
+<dialog id="itch-prompt" class="retro-dialog" aria-labelledby="itch-title">
+  <div class="win" id="itch-title">Внешняя игра — itch.io</div>
+  <form method="dialog">
+    Загрузить игру в плеере сайта? Сервис itch.io получит ваш IP-адрес и может использовать собственные cookie.
+    <div class="retro-actions"><button value="cancel">Отмена</button><button value="allow">Разрешить один раз</button></div>
+  </form>
+</dialog>
+<dialog id="viewer" class="retro-dialog" aria-labelledby="viewer-title">
+  <div class="win"><button id="viewer-close" class="fold" aria-label="Закрыть">X</button><b id="viewer-title"></b></div>
+  <div id="viewer-media"></div>
+  <div class="retro-actions"><button id="viewer-prev">« Назад</button><b id="viewer-pos"></b><button id="viewer-next">Вперёд »</button></div>
+</dialog>
 <!-- ПЛЕЕР -->
 <div id="player-bg">
   <div id="player">
@@ -290,11 +329,13 @@
   <div class="greeting"><strong role="status"></strong><span></span></div>
   <button type="button" id="dismiss-party" class="btn">Закрыть ×</button>
 </div>
-<script src="holidays.js?v=115"></script>
+<script src="privacy.js?v=137"></script>
+<script src="holidays.js?v=137"></script>
 <script src="config.js?v=132"></script>
 <script src="portal.js?v=132"></script>
 <script src="voting.js?v=126"></script>
 <script src="seasons.js?v=115"></script>
-<script src="site.js?v=135"></script>
+<script src="gallery.js?v=137"></script>
+<script src="site.js?v=137"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
   const months = [11, 0, 5];
   const zone = document.getElementById('zone');
   let active, dismissed, frame, timer;
-  try { dismissed = sessionStorage.getItem('io-holiday'); } catch {}
+  try { dismissed = portalStorage.get('io-holiday',true); } catch {}
 
   function stop() {
     cancelAnimationFrame(frame);
@@ -16,7 +16,7 @@
 
   document.getElementById('dismiss-party').onclick = () => {
     dismissed = active;
-    try { sessionStorage.setItem('io-holiday', active); } catch {}
+    try { portalStorage.set('io-holiday',active,true); } catch {}
     stop();
   };
 

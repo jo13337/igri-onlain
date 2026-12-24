@@ -725,4 +725,45 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 }
 
 .admin #task-list label {flex:1;min-width:0}
+.retro-dialog,.album {
+  box-sizing:border-box; padding:3px; background:silver; color:black;
+  border:3px outset #eee; font:13px Tahoma,Arial,sans-serif;
+}
+.retro-dialog {
+  width:min(470px,94vw); max-height:92dvh; box-shadow:5px 5px #0009;
+}
+.retro-dialog::backdrop {background:#00054d88}
+.retro-dialog form {padding:10px; line-height:1.35}
+.retro-dialog fieldset {border:2px groove white; margin:0; padding:4px 7px; min-width:0}
+.retro-dialog legend {color:navy; font-weight:bold}
+#cookies label {display:flex; align-items:center; gap:5px; cursor:pointer; padding:4px 0}
+#cookies label:hover {background:#fff2ba}
+#cookies input {accent-color:navy; flex:none}
+.retro-actions {display:flex; align-items:center; justify-content:center; gap:5px; flex-wrap:wrap; padding:5px}
+.retro-actions button,.album button {
+  font:bold 12px Tahoma,Arial,sans-serif; padding:5px 7px; cursor:pointer;
+  border:2px outset white; background:silver; color:black;
+}
+.retro-actions button:active,.album button:active {border-style:inset}
+.retro-actions button:focus-visible,.album button:focus-visible {outline:2px dotted navy}
+.album {margin:10px 0}
+.album summary {cursor:pointer}
+.album .tabs {padding:5px 0 0}
+.album .tab.on {background:navy; color:white; border-style:inset}
+#album-items {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(min(128px,100%),1fr));
+  background:#fff; gap:6px; border:2px inset white; padding:6px;
+}
+#album-items p {grid-column:1/-1; color:navy; text-align:center}
+#album-items button {min-width:0; overflow-wrap:anywhere; padding:4px; color:navy}
+#album-items button:hover {background:#ffe788; color:#970000}
+#album-items :is(img,video) {display:block; width:100%; aspect-ratio:4/3; object-fit:contain; background:#111; margin-bottom:4px}
+#viewer {width:min(960px,94vw)}
+#viewer .win {display:flow-root; overflow-wrap:anywhere}
+#viewer-media {background:black; border:2px inset white; margin-top:3px}
+#viewer-media :is(img,video) {display:block; width:100%; height:65vh; object-fit:contain}
+.admin #gallery :is(img,video) {display:block; max-width:100%; max-height:220px; margin:7px auto}
+@media(pointer:coarse) {
+  .retro-actions button,.album button,#cookies label {min-height:34px}
+}
 .admin #task-list>div {gap:4px;padding:5px 0;border-bottom:1px dotted #97afd1}

@@ -195,8 +195,9 @@
         "file": "games/Proxy_Doll/v0.2.1/index.html",
         "link": {
           "site": "itch.io",
-          "url": "https://myjuovertime.itch.io/proxy-doll",
-          "newWindow": true
+          "url": "https://itch.io/embed-upload/21670449",
+          "page": "https://myjuovertime.itch.io/proxy-doll",
+          "newWindow": false
         }
       }
     ],
@@ -227,8 +228,9 @@
         "caption": "",
         "link": {
           "site": "itch.io",
-          "url": "https://deniam.itch.io/worldtamer",
-          "newWindow": true
+          "url": "https://itch.io/embed-upload/13491748",
+          "page": "https://deniam.itch.io/worldtamer",
+          "newWindow": false
         },
         "file": "games/World_Tamer/v0.46.0/index.html"
       }
