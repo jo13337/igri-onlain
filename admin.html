@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self'; frame-src 'self'; media-src 'self' blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self'; frame-src 'self'; media-src 'self' blob:; connect-src https://api.github.com https://wyaaruqfdavgrvhbjuom.supabase.co/functions/v1/portal-data; base-uri 'none'; form-action 'none'">
 <title>Управление играми • Igri Onlain</title>
-<link rel="stylesheet" href="style.css?v=129">
+<link rel="stylesheet" href="style.css?v=132">
 <main class="admin">
 <a href="./">← Igri Onlain</a>
 <h1>Igri Onlain :: Админка</h1>
@@ -12,20 +12,21 @@
 <input id="user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
 <label for="token">Токен GitHub</label>
 <input id="token" name="password" type="password" required autocomplete="current-password" autocapitalize="none" spellcheck="false">
-<details><summary>Где взять токен?</summary><p>Владелец репозитория может <a href="https://github.com/settings/personal-access-tokens/" target="_blank" rel="noreferrer">создать токен</a> с доступом только к igri-onlain и правом Contents → Read and write. Ключ действует в панели до выхода или обновления страницы.</p></details>
+<details><summary>Где взять токен?</summary><p>Владелец репозитория может <a href="https://github.com/settings/personal-access-tokens/" target="_blank" rel="noreferrer">создать токен</a> с доступом только к igri-onlain и правом Contents → Read and write. Для доступа к списку дел сервер Supabase проверяет токен через GitHub. Ключ действует в панели до выхода или обновления страницы.</p></details>
 <p id="access" role="status"></p><button type="submit" class="primary">Войти</button>
 </form>
 <p id="notice" role="status"></p>
 <div id="controls" hidden>
 <button type="button" id="showGames">Игры и версии</button>
-<button type="button" id="showContent">Сайт и новости</button>
+<button type="button" id="showContent">Сайт</button>
+<button type="button" id="showNews">Новости</button>
 <button type="button" id="showInbox">✉ Входящие</button>
 <button type="button" id="showAds">Реклама</button>
 <button type="button" id="logout">Выйти</button>
 </div>
 <details id="tasks" hidden><summary>✓ Список дел <span id="task-count"></span></summary>
 <form id="task-form" class="ad-line"><label>Заметка<input id="task-text" maxlength="300" required placeholder="Что сделать?"></label><button>+ Добавить</button></form>
-<div id="task-list"></div><small id="task-status">Сохраняется только в этом браузере.</small></details>
+<div id="task-list"></div><small id="task-status" role="status">Общий список администратора</small> <button type="button" id="reload-tasks">Обновить</button> <button type="button" hidden id="import-tasks">Импортировать местные заметки</button></details>
 <section id="preview-tools" hidden>
 <button type="button" id="preview-toggle">Показать сайт</button>
 <label class="inline"><input id="mobile-preview" type="checkbox"> Телефон</label>
@@ -112,6 +113,8 @@
 <button type="button" id="discard-game">Удалить черновик</button></div>
 
 <div class="ad-line"><label>Игра<select id="game"></select></label><button type="button" id="new-game">+ Игра</button></div>
+<div class="ad-line new-controls"><label><input id="isNew" type="checkbox"> NEW!</label>
+<button type="button" id="quick-new">Опубликовать только NEW!</button></div>
 <label>Версия по умолчанию<select id="primary" aria-describedby="primary-hint"></select></label>
 <small id="primary-hint">После публикации эта версия откроется у игроков. Выбор версии для редактирования её не меняет.</small>
 <div id="game-nav"><button type="button" data-page="card">Карточка</button><button type="button" data-page="files">Версии и файлы</button><button type="button" data-page="message">Уведомление</button></div>
@@ -125,7 +128,7 @@
 <input id="genre-data" type="text" hidden>
 </fieldset>
 <fieldset id="game-devices"><legend>На чём можно играть</legend></fieldset>
-<label><input id="isNew" type="checkbox"> Показывать значок NEW!</label>
+
 <label>Описание<textarea id="description" rows="5" maxlength="1200" required></textarea></label>
 <label>Заменить обложку<input id="cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <button type="button" class="danger" id="delete-game" hidden>Удалить игру целиком</button>
@@ -155,11 +158,11 @@
 <small id="only-version" hidden>Это единственная версия. Удалить всю игру можно в «Карточке».</small>
 </section><section id="message" hidden>
 
-<label>Текст уведомления<input id="gameMessage" maxlength="220" placeholder="Автоматически по названию игры и версии"></label>
+<label>Текст уведомления<input id="gameMessage" maxlength="220" placeholder="Версия добавляется только при обновлении"></label>
 <small>Для игр 18+ сообщение автоматически попадёт только во входящие режима 18+.</small>
 <p id="lastAlert"></p>
 <label id="removeAlertLabel"><input type="checkbox" id="removeAlert"> Убрать прошлое уведомление без отправки нового</label>
 </section>
 <label><input id="notifyGame" type="checkbox"> Сообщить игрокам об обновлении</label>
 <div class="publish-actions"><button type="button" id="next-files">Далее → Версия</button><button class="primary">Опубликовать игру</button></div></form>
-</main><script src="config.js?v=115"></script><script src="portal.js?v=129"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=129"></script><script src="manage.js?v=124"></script><script src="game-draft.js?v=129"></script></html>
+</main><script src="config.js?v=132"></script><script src="portal.js?v=132"></script><script src="game-template.js?v=2"></script><script src="admin.js?v=132"></script><script src="manage.js?v=132"></script><script src="game-draft.js?v=132"></script></html>

@@ -227,6 +227,7 @@ function loadGame() {
   field('cover').value = '';
   showCover();
   field('isNew').defaultChecked = field('isNew').checked = game?.isNew ?? true;
+  updateNewButton();
   options('version',game?.versions || [],'name','＋ Добавить версию');
   field('version').value = defaultIndex(game);
   loadVersion();
@@ -284,7 +285,6 @@ field('login').onsubmit = async event => {
     head = (await api('/git/ref/heads/main')).object.sha;
     games = await readJSON('catalog.json');
     await setupContent();
-    field('tasks').hidden = false;
     field('controls').hidden = field('preview-tools').hidden = false;
     options('game',games,'title','＋ Добавить игру');
     loadGame();
@@ -293,6 +293,8 @@ field('login').onsubmit = async event => {
     field('showGames').click();
     notice('');
     await restoreGameDraft();
+    field('tasks').hidden = false;
+    loadTasks();
   } catch (error) {
     token = '';
     field('access').textContent = error.message;
@@ -462,8 +464,9 @@ function applyGameAlert(game,version,isNewGame) {
     if (game.alert && (isRestrictedGame(game) || game.alert.adult)) {
       (game.alertHistory ||= []).unshift({...game.alert,adult:true});
     }
-    const prefix = isNewGame ? 'Новая игра!' : 'Обновление игры!';
-    game.alert = newAlert(field('gameMessage').value.trim() || prefix+' '+game.title+' — '+version.name);
+    const message = isNewGame ? 'Новая игра! '+game.title :
+      'Обновление игры! '+game.title+(version.name ? ' — '+version.name : '');
+    game.alert = newAlert(field('gameMessage').value.trim() || message);
     game.alert.versionFile = version.file;
     if (isRestrictedGame(game)) game.alert.adult = true;
   } else if (field('removeAlert').checked) delete game.alert;
@@ -539,6 +542,22 @@ async function publish() {
   field('version').value = game.versions.indexOf(version);
   loadVersion();
 }
+function updateNewButton() {
+  const button = field('quick-new');
+  button.hidden = !current();
+  button.disabled = !current();
+  button.textContent = current()?.isNew ? 'Снять NEW! на сайте' : 'Поставить NEW! на сайте';
+}
+field('quick-new').onclick = event=>submitChanges(event,async ()=>{
+  const game = current();
+  const next = structuredClone(games);
+  const enabled = !game.isNew;
+  next[selectedGame].isNew = enabled;
+  await commitChanges([{path:'catalog.json',mode:'100644',type:'blob',content:JSON.stringify(next,null,2)+'\n'}],'NEW! · '+game.title);
+  game.isNew = enabled;
+  field('isNew').checked = field('isNew').defaultChecked = enabled;
+  updateNewButton();
+});
 field('editor').onsubmit = event => submitChanges(event,publish);
 async function submitChanges(event,saveChanges) {
   event.preventDefault();
@@ -600,6 +619,7 @@ const labels = {
   horoscope:'Гороскоп', weather:'Погода', poll:'Опрос'
 };
 const locations = {
+  banner3:'Перед каталогом',button4:'Перед анекдотом', 'banner-small3':'Перед гороскопом',
   leaderboard1:'Шапка', leaderboard2:'Подвал', skyscraper:'Слева · длинный',
   button1:'Слева · кнопка 1',button2:'Слева · кнопка 2',button3:'Слева · кнопка 3',
   banner1:'Над игрой дня', banner2:'Под играми', rectangle2:'Под новостями',
@@ -668,23 +688,26 @@ for (const [button,form] of Object.entries(tabs)) {
       field(target).hidden = target!==form;
       field(id).setAttribute('aria-pressed',String(id===button));
     }
+    field('showNews').setAttribute('aria-pressed','false');
     field('showInbox').setAttribute('aria-pressed','false');
-    if (button==='showContent' && field('area').value==='alerts') {
+    if (button==='showContent' && ['alerts','news'].includes(field('area').value)) {
       field('area').value = previousArea;
       showArea();
     }
     schedulePreview();
   };
 }
-let previousArea = 'news';
+let previousArea = 'SITE';
 let content;
 let images;
 const uploadedImages = new Map();
-field('showInbox').onclick = () => {
-  if (field('area').value!=='alerts') previousArea = field('area').value;
+field('showInbox').onclick = () => openSection('alerts');
+field('showNews').onclick = () => openSection('news');
+function openSection(section) {
+  if (!['alerts','news'].includes(field('area').value)) previousArea = field('area').value;
   field('editor').hidden = field('ad-editor').hidden = true;
   field('content').hidden = false;
-  field('area').value = 'alerts';
+  field('area').value = section;
   showArea();
   schedulePreview();
 };
@@ -770,7 +793,7 @@ function renderAds(only) {
     field('ads').replaceChildren();
   }
   for (const slot of only ? [only] : Object.keys(locations)) {
-    const ad = content.ads[slot];
+    const ad = content.ads[slot] || {enabled:true,variants:[{img:"",url:""}]};
     const row = document.createElement('section');
     row.id = 'ad-'+slot;
     if (only) {
@@ -1129,7 +1152,7 @@ const designFields = {
     reload:'Перезапуск',full:'Полный экран',newWindow:'Игра в окне',
     turbo:'Ускоритель ПК',jokeNext:'Ещё анекдот',horoNext:'Другой прогноз',
     bookmark:'Закладки',share:'Поделиться',start:'Стартовая страница',
-    scrollTop:'Наверх',clearFavs:'Очистить избранное',resetStats:'Сбросить статистику'
+    scrollTop:'Наверх',clearFavs:'Очистить избранное'
   }],
   SHOW: ['blocks',{
     menu:'Меню',ticker:'Бегущая строка',totalGames:'Число игр',loadbar:'Загрузка',topbar:'Верхняя полоска',clock:'Часы',date:'Дата',online:'На странице',
@@ -1142,7 +1165,7 @@ const designFields = {
     cardNewWindow:'Открыть в окне',playerFav:'Избранное в плеере',playerReload:'Перезапуск',
     playerFullscreen:'На весь экран',playerNewWindow:'Новое окно из плеера',
     jokeNext:'Ещё анекдот',horoNext:'Другой прогноз',clearFavs:'Очистить избранное',
-    resetStats:'Сброс статистики',scrollTop:'Наверх'
+    scrollTop:'Наверх'
   }],
   COLORS: ['colors',{
     sky:'Звёздный фон',marquee:'Бегущая строка',blink:'Мигание',welcome:'Приветствие',
@@ -1567,11 +1590,11 @@ function showText() {
 }
 function showArea() {
   const id = field('area').value;
-  const inbox = id==='alerts';
-  field('area-label').hidden = inbox;
+  const separate = {alerts:'showInbox',news:'showNews'}[id];
+  field('area-label').hidden = !!separate;
   if (!field('content').hidden) {
     for (const button of field('controls').querySelectorAll('button:not(#logout)')) {
-      button.setAttribute('aria-pressed',String(button.id===(inbox?'showInbox':'showContent')));
+      button.setAttribute('aria-pressed',String(button.id===(separate || 'showContent')));
     }
   }
   for (const group of field('content').querySelectorAll('[data-section]')) {
@@ -1587,7 +1610,10 @@ function setupSections() {
   field('area').onchange = showArea;
   field('text-pick').replaceChildren(...Object.entries(designFields.SITE[1]).map(([key,name])=>new Option(name,'SITE-'+key)));
   field('text-pick').onchange = showText;
-  for (const option of field('area').options) option.dataset.title = option.text;
+  for (const option of field('area').options) {
+    option.dataset.title = option.text;
+    option.hidden = ['news','alerts'].includes(option.value);
+  }
   showArea();
   showText();
   for (const id of lists) {

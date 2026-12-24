@@ -11,7 +11,7 @@ const SITE = {
   reload:"↻ Заново",full:"⛶ На весь экран",newWindow:"В новом окне",
   turbo:"УСКОРИТЬ ПК",jokeNext:"Ещё анекдот",horoNext:"Другой прогноз",
   bookmark:"Добавить в закладки",share:"Рассказать друзьям",start:"Сделать стартовой",
-  scrollTop:"↑ Наверх",clearFavs:"Очистить избранное",resetStats:"Сбросить статистику",
+  scrollTop:"↑ Наверх",clearFavs:"Очистить избранное",
   title:        "igriOnlain - Лучшие мини игры онлайн БЕСПЛАТНО!!!",
   logo1:        "igri",
   logo2:        "Onlain",
@@ -45,7 +45,7 @@ const BUTTONS = {
   cardNewWindow: true,                               /* "в окне" у карточки игры */
   playerFav: true, playerReload: true, playerFullscreen: true, playerNewWindow: true,  /* плеер */
   jokeNext: true, horoNext: true,                    /* ещё анекдот / гороскоп */
-  clearFavs: true, resetStats: true,                 /* очистки */
+  clearFavs: true,                  /* очистки */
   scrollTop: true                                    /* "Наверх" */
 };
 
@@ -92,6 +92,10 @@ const MENU = [
 ];
 
 const FAKE_ADS = [
+  ["МЫШКА УСТАЛА?", "Отправь её в отпуск на коврик!"],
+  ["ПРОДАМ ЛИШНИЙ FPS", "Самовывоз из видеокарты"],
+  ["КУПЛЮ КНОПКУ ПАУЗЫ", "Для понедельника. Срочно!"],
+  ["БЮРО ВТОРЫХ ШАНСОВ", "Первая попытка за наш счёт!"],
   ["ВЫ ВЫИГРАЛИ iPhone!!!", "Нажми сюда скорее!"],
   ["ПОХУДЕЙ НА 30 КГ", "За неделю! Без диет!"],
   ["ЗНАКОМСТВА РЯДОМ", "Девушки ждут тебя"],
