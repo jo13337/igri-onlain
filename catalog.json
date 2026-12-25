@@ -213,45 +213,6 @@
     ]
   },
   {
-    "id": "c9173912-8dba-4cfa-ad75-87534f7cbb76",
-    "versions": [
-      {
-        "name": "latest",
-        "caption": "",
-        "file": "games/Proxy_Doll/v0.2.1/index.html",
-        "link": {
-          "site": "itch.io",
-          "url": "https://itch.io/embed-upload/21670449",
-          "newWindow": false,
-          "page": "https://myjuovertime.itch.io/proxy-doll"
-        }
-      }
-    ],
-    "isNew": true,
-    "title": "Кукла посредник",
-    "genre": "18+",
-    "description": "`myjuovertime.itch.io/proxy-doll`",
-    "folder": "Proxy_Doll",
-    "defaultFile": "games/Proxy_Doll/v0.2.1/index.html",
-    "alert": {
-      "id": "f7a89ce2-d8ba-4f9c-a921-e195e6edf5b0",
-      "at": "2026-12-23T16:27:21.255Z",
-      "text": "Новая игра! Proxy Doll",
-      "versionFile": "games/Proxy_Doll/v0.2.1/index.html",
-      "adult": true
-    },
-    "devices": [
-      "pc"
-    ],
-    "adult": true,
-    "genres": [
-      {
-        "name": "itch.io",
-        "subgenres": []
-      }
-    ]
-  },
-  {
     "id": "bdac5339-9c8d-46a4-ac0a-f3f4017c4acb",
     "versions": [
       {
