@@ -211,44 +211,5 @@
         "adult": true
       }
     ]
-  },
-  {
-    "id": "bdac5339-9c8d-46a4-ac0a-f3f4017c4acb",
-    "versions": [
-      {
-        "name": "latest",
-        "caption": "",
-        "link": {
-          "site": "itch.io",
-          "url": "https://itch.io/embed-upload/13491748",
-          "newWindow": false,
-          "page": "https://deniam.itch.io/worldtamer"
-        },
-        "file": "games/World_Tamer/v0.46.0/index.html"
-      }
-    ],
-    "isNew": true,
-    "devices": [
-      "pc"
-    ],
-    "title": "Осеменитель мира",
-    "genre": "18+",
-    "description": "`deniam.itch.io/worldtamer`",
-    "folder": "World_Tamer",
-    "defaultFile": "games/World_Tamer/v0.46.0/index.html",
-    "alert": {
-      "id": "ae002878-7de8-433b-a1b4-c67432195031",
-      "at": "2026-12-24T04:58:10.327Z",
-      "text": "Новая игра! World Tamer",
-      "versionFile": "games/World_Tamer/v0.46.0/index.html",
-      "adult": true
-    },
-    "adult": true,
-    "genres": [
-      {
-        "name": "itch.io",
-        "subgenres": []
-      }
-    ]
   }
 ]
