@@ -259,7 +259,7 @@
 
     <script>
         (function () {
-            const GAME_URL = "https://deniam.itch.io/worldtamer";
+            const GAME_URL = "https://itch.io/embed-upload/13491748";
             const launcher = document.getElementById("launcher");
             const stage = document.getElementById("game-stage");
             const host = document.getElementById("iframe-host");
@@ -270,7 +270,7 @@
             function mountGame() {
                 host.innerHTML = "";
                 const iframe = document.createElement("iframe");
-                iframe.src = "https://itch.io/embed-upload/13491748";
+                iframe.src = GAME_URL;
                 iframe.allowFullscreen = true;
                 iframe.allow = "fullscreen; autoplay; gamepad";
                 iframe.loading = "eager";

@@ -260,8 +260,8 @@
         "link": {
           "site": "itch.io",
           "url": "https://itch.io/embed-upload/13491748",
-          "page": "https://deniam.itch.io/worldtamer",
-          "newWindow": false
+          "newWindow": false,
+          "page": "https://deniam.itch.io/worldtamer"
         },
         "file": "games/World_Tamer/v0.46.0/index.html"
       }
@@ -283,6 +283,11 @@
       "adult": true
     },
     "adult": true,
-    "genres": []
+    "genres": [
+      {
+        "name": "itch.io",
+        "subgenres": []
+      }
+    ]
   }
 ]
