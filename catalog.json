@@ -222,8 +222,8 @@
         "link": {
           "site": "itch.io",
           "url": "https://itch.io/embed-upload/21670449",
-          "page": "https://myjuovertime.itch.io/proxy-doll",
-          "newWindow": false
+          "newWindow": false,
+          "page": "https://myjuovertime.itch.io/proxy-doll"
         }
       }
     ],
@@ -244,7 +244,12 @@
       "pc"
     ],
     "adult": true,
-    "genres": []
+    "genres": [
+      {
+        "name": "itch.io",
+        "subgenres": []
+      }
+    ]
   },
   {
     "id": "bdac5339-9c8d-46a4-ac0a-f3f4017c4acb",
