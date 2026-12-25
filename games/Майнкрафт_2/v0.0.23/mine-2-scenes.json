@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "unit": "cm",
+  "scenes": {
+    "rear": {
+      "right": 0,
+      "up": 0,
+      "forward": 0,
+      "depth": 12.4,
+      "back": 0,
+      "speed": 1,
+      "pull": 8.5
+    },
+    "supine": {
+      "right": 0,
+      "up": 0,
+      "forward": 0,
+      "depth": 13,
+      "back": 0,
+      "speed": 1,
+      "pull": 9.7
+    },
+    "side": {
+      "right": 0,
+      "up": 0,
+      "forward": 0,
+      "depth": 13,
+      "back": 0,
+      "speed": 1,
+      "pull": 9.7
+    },
+    "seated": {
+      "right": 0,
+      "up": 0,
+      "forward": 0,
+      "depth": 13,
+      "back": 0,
+      "speed": 1,
+      "pull": 9.7
+    },
+    "prone": {
+      "right": 0,
+      "up": 0,
+      "forward": 0,
+      "depth": 12.4,
+      "back": 0,
+      "speed": 1,
+      "pull": 8.5
+    },
+    "mouth": {
+      "right": 0,
+      "up": 0,
+      "forward": 0,
+      "depth": 49,
+      "back": 0,
+      "speed": 1,
+      "pull": 16
+    }
+  }
+}
