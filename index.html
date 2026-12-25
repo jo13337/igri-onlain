@@ -10,7 +10,7 @@
 <meta property="og:title" content="igriOnlain - Лучшие мини игры онлайн БЕСПЛАТНО!!!">
 <meta property="og:description" content="IgriOnlain - бесплатные мини-игры прямо в браузере. Без регистрации и СМС.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=138">
+<link rel="stylesheet" href="style.css?v=140">
 </head>
 <body>
 
@@ -256,8 +256,15 @@
   </section>
 
   <div class="footer">
+    <p>Igri Onlain — личный проект <a href="https://github.com/jo13337/igri-onlain">на GitHub</a> · <a href="contacts.html">Контакты</a></p>
     <p id="footer-text"></p>
-    <a href="terms.html">Условия использования и авторские права</a>
+    <nav class="legal-links" aria-label="Правила сайта">
+      <a href="privacy.html">Политика конфиденциальности</a>
+      <a href="terms.html">Условия использования</a>
+      <a href="cookies.html">Политика cookie</a>
+      <a href="rights.html">Обращения и авторские права</a>
+      <button id="footer-cookies" aria-haspopup="dialog">Изменить настройки cookie</button>
+    </nav>
   </div>
 
 </div>
@@ -268,7 +275,7 @@
   <div class="win" id="cookie-caption">Igri Onlain — Файлы cookie</div>
   <div class="cookie-message">
     <span aria-hidden="true">🍪</span>
-    <p>Запоминать избранное, историю игр и настройки на этом устройстве? Выбор можно изменить в любой момент.</p>
+    <p>Разрешить сохранение данных и запуск плеера itch.io без повторного запроса? При отказе запомним только ваш выбор. <a href="cookies.html">О cookie</a> · <a href="privacy.html">Обработка данных</a></p>
   </div>
   <div class="retro-actions">
     <button id="cookie-accept">Принять все</button>
@@ -280,7 +287,7 @@
   <div class="win" id="cookie-title"><button type="button" class="fold" id="cookie-close" aria-label="Закрыть">X</button>Настройки cookie</div>
   <form method="dialog">
     <b>Что запоминать на этом компьютере или телефоне?</b>
-    <p>Cookie <code>io_consent</code> хранит ваш выбор 180 дней. Остальные данные сайт сохраняет в хранилище браузера только с вашего разрешения.</p>
+    <p>Cookie <code>io_consent</code> хранит ваш выбор 180 дней. <a href="cookies.html" target="_blank" rel="noopener">Сроки хранения</a> · <a href="privacy.html" target="_blank" rel="noopener">Обработка данных на сервере</a></p>
     <fieldset><legend>Сохранение данных и разрешения</legend>
       <label><input type="checkbox" value="settings"> Оформление, устройство, сортировку и вид каталога</label>
       <label><input type="checkbox" value="favorites"> Избранные игры</label>
@@ -341,9 +348,9 @@
   <div class="greeting"><strong role="status"></strong><span></span></div>
   <button type="button" id="dismiss-party" class="btn">Закрыть ×</button>
 </div>
-<script src="privacy.js?v=138"></script>
+<script src="privacy.js?v=139"></script>
 <script src="holidays.js?v=137"></script>
-<script src="config.js?v=132"></script>
+<script src="config.js?v=140"></script>
 <script src="portal.js?v=132"></script>
 <script src="voting.js?v=126"></script>
 <script src="seasons.js?v=115"></script>

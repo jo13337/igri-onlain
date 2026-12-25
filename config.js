@@ -88,7 +88,7 @@ const MENU = [
   { text: "Случайная игра!", href: "#", action: "random" },
   { text: "Админка", href: "admin.html" },
   { text: "GitHub", href: "https://github.com/jo13337/igri-onlain" },
-  { text: "Контакты", href: "https://github.com/jo13337/igri-onlain/issues" }
+  { text: "Контакты", href: "contacts.html" }
 ];
 
 const FAKE_ADS = [

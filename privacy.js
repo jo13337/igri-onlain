@@ -51,6 +51,13 @@ const portalStorage = (() => {
   banner.hidden = !firstVisit;
   open.hidden = preview;
   open.onclick = show;
+  const footer = document.getElementById('footer-cookies');
+  footer.hidden = preview;
+  footer.onclick = show;
+  if (!preview && location.hash==='#cookies') {
+    show();
+    history.replaceState(null,'',location.pathname+location.search);
+  }
   document.getElementById('cookie-configure').onclick = show;
   document.getElementById('cookie-close').onclick = ()=>dialog.close();
   document.getElementById('cookie-accept').onclick = ()=>saveChoice('all');
