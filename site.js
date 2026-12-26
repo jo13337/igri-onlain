@@ -179,15 +179,9 @@ var prefs = isPreview ? {} : load("io_prefs", {});
 const legacyLast = prefs.lastGame;
 if (Object.hasOwn(prefs,'lastGame')) {
   delete prefs.lastGame;
-  if (portalStorage.allows('history') && legacyLast) save('io_last',legacyLast);
+  if (legacyLast) save('io_last',legacyLast);
   save('io_prefs',prefs);
 }
-function updateRememberOption() {
-  $('adult-remember').disabled = !portalStorage.allows('adult');
-  $('adult-storage-hint').hidden = !$('adult-remember').disabled;
-}
-updateRememberOption();
-document.addEventListener('consentchange',updateRememberOption);
 var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function savePref(k, v) { prefs[k] = v; save("io_prefs", prefs); }
 function applyQuiet() {
@@ -403,22 +397,13 @@ function openGameWindow(url) {
   tab.location.replace(url);
   return true;
 }
-function play(g, {inline=false, count=false, allowedOnce=false}={}) {
+function play(g, {inline=false, count=false}={}) {
   if (!g || g.file === "about:blank") return;
   $("popup-bg").style.display = "none";
   if (isRestrictedGame(g) && !rememberAdult && state.cat!==adult) return;
   if (g.detailsOnly) { location.href = g.details; return; }
   const link = gameLinkFor(g);
   const embedded = /^https:\/\/itch\.io\/embed-upload\/\d+\/?(?:[?#]|$)/i.test(link?.url);
-  if (embedded && !allowedOnce && !portalStorage.allows('itch')) {
-    const prompt = $('itch-prompt');
-    prompt.returnValue = '';
-    prompt.onclose = () => {
-      if (prompt.returnValue==='allow') play(g,{inline,count,allowedOnce:true});
-    };
-    prompt.showModal();
-    return;
-  }
   if (count) syncPlays(g.id);
   if (!isRestrictedGame(g)) {
     save('io_last',g.id);
@@ -811,7 +796,9 @@ function challenge(id) {
   $('adult-task').textContent = x + (plus ? ' + ' : ' − ') + y + ' =';
   answer.value = '';
   if (!dialog.open) {
-    $('adult-confirm').checked = $('adult-remember').checked = false;
+    $('adult-confirm').checked = false;
+    $('adult-remember').disabled = isPreview;
+    $('adult-remember').checked = false;
     $('adult-error').textContent = '';
     dialog.showModal();
   }
@@ -1126,7 +1113,7 @@ setupSeasons(SETTINGS,SHOW,reduceMotion);
 const popupSeen = portalStorage.get("io_popup",true) === "1";
 if (!isPreview && SETTINGS.popupDelaySec && !popupSeen && $("popup-bg").querySelector(".ad")) {
   setTimeout(function () {
-    if (!$('cookie-banner').hidden || document.querySelector("dialog[open]") || prefs.quiet || !$("celebration").hidden || !$("popup-bg").querySelector(".ad") || $("player-bg").style.display === "block") return;
+    if (document.querySelector("dialog[open]") || prefs.quiet || !$("celebration").hidden || !$("popup-bg").querySelector(".ad") || $("player-bg").style.display === "block") return;
     $("popup-bg").style.display = "block";
     portalStorage.set("io_popup","1",true);
   }, SETTINGS.popupDelaySec * 1000);

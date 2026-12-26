@@ -733,34 +733,6 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
   width:min(470px,94vw); max-height:92dvh; box-shadow:5px 5px #0009;
 }
 .retro-dialog::backdrop {background:#00054d88}
-#cookie-banner,#cookies {
-  position:fixed; inset:auto auto max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
-  margin:0; max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px);
-  overflow:auto; box-shadow:4px 4px #0009;
-}
-#cookie-banner {width:372px; z-index:1100}
-.cookie-message {
-  display:flex; align-items:center; gap:10px; margin:5px 3px 2px; padding:8px;
-  background:#fffde4; border:2px inset white; line-height:1.35;
-}
-.cookie-message span {font-size:32px; filter:drop-shadow(1px 2px #af843b)}
-.cookie-message p {margin:0}
-#cookie-banner .retro-actions {display:grid; grid-template-columns:repeat(3,1fr); padding:4px 3px 2px}
-#cookie-banner button {padding:5px 2px; min-height:31px; font-family:Tahoma,Arial,sans-serif}
-#cookie-accept,#cookie-reject {background:linear-gradient(var(--menu1),var(--menu2)); border-color:#ffdc78}
-#cookie-configure {color:navy}
-#cookie-banner button:hover {background:#fff2ab}
-#cookie-close {background:#c32c12; color:white; border-color:#ffa18a}
-@media(max-width:480px) {
-  #cookie-banner .retro-actions button {font-size:11px; min-height:38px}
-  .cookie-message {font-size:12px}
-}
-.retro-dialog form {padding:10px; line-height:1.35}
-.retro-dialog fieldset {border:2px groove white; margin:0; padding:4px 7px; min-width:0}
-.retro-dialog legend {color:navy; font-weight:bold}
-#cookies label {display:flex; align-items:center; gap:5px; cursor:pointer; padding:4px 0}
-#cookies label:hover {background:#fff2ba}
-#cookies input {accent-color:navy; flex:none}
 .retro-actions {display:flex; align-items:center; justify-content:center; gap:5px; flex-wrap:wrap; padding:5px}
 .retro-actions button,.album button {
   font:bold 12px Tahoma,Arial,sans-serif; padding:5px 7px; cursor:pointer;
@@ -785,21 +757,12 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
 #viewer-media {background:black; border:2px inset white; margin-top:3px}
 #viewer-media :is(img,video) {display:block; width:100%; height:65vh; object-fit:contain}
 .admin #gallery :is(img,video) {display:block; max-width:100%; max-height:220px; margin:7px auto}
-.legal-links {display:flex;justify-content:center;flex-wrap:wrap;gap:8px 16px;font:12px Tahoma,Arial,sans-serif}
-#footer-cookies {font:inherit;color:#fff59b;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
 .legal {max-width:780px;margin:12px auto;border:4px ridge silver;background:white;box-shadow:5px 5px black;
   font:15px/1.5 Tahoma,Arial,sans-serif;overflow-wrap:anywhere}
-.legal .legal-links {background:silver;border:2px outset white;justify-content:flex-start;padding:8px;font-weight:bold}
 .legal article {padding:0 clamp(12px,4vw,32px) 18px}
 .legal h1 {font-size:23px;margin-bottom:4px}
 .legal h2 {color:white;background:linear-gradient(90deg,navy,#1561d6 74%,#65cdff);text-shadow:1px 1px black;font:bold 16px Tahoma,Arial,sans-serif;border-bottom:2px groove silver;padding:5px 8px;margin-top:24px}
-.legal li {margin:6px 0}
-.legal ul,.legal ol {padding-left:22px}
-.legal .edition {text-align:center;color:#555;font-size:13px;margin-top:0}
 .legal .note {background:#fffbd7;border:2px inset #eee;padding:8px}
-.legal dt {color:navy;font-weight:bold}
-.legal dd {margin:0 0 12px}
-.legal code {font-size:13px}
 .address-book {max-width:600px}
 .address-book .win a {float:right; background:#bf1800; color:white; border:2px outset #ffc6a1; padding:0 5px; text-decoration:none}
 .address-book .win {display:flow-root; line-height:20px}
@@ -823,6 +786,6 @@ h1{font:bold italic 21px 'Comic Sans MS',cursive;color:var(--welcome,#c00070);te
   .contact-list strong {grid-column:2}
 }
 @media(pointer:coarse) {
-  .retro-actions button,.album button,#cookies label {min-height:34px}
+  .retro-actions button,.album button {min-height:34px}
 }
 .admin #task-list>div {gap:4px;padding:5px 0;border-bottom:1px dotted #97afd1}

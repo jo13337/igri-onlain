@@ -10,7 +10,7 @@
 <meta property="og:title" content="igriOnlain - Лучшие мини игры онлайн БЕСПЛАТНО!!!">
 <meta property="og:description" content="IgriOnlain - бесплатные мини-игры прямо в браузере. Без регистрации и СМС.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=140">
+<link rel="stylesheet" href="style.css?v=141">
 </head>
 <body>
 
@@ -64,7 +64,6 @@
     <a href="#countdowns" class="clock-link">⏳ До праздников ↓</a>
     <a href="#news" id="news-link">↓ Новости</a>
     <a href="#gallery" id="gallery-link">▣ Галерея</a>
-    <button class="btn btn-s" id="cookie-open">Настройки cookie</button>
   </div>
   <div id="mail" class="box" hidden>
     <div class="box-title">Входящие</div>
@@ -151,7 +150,6 @@
             <b id="adult-title">Раздел 18+ · Решите пример</b>
             <p><label><input type="checkbox" id="adult-confirm" required> Мне исполнилось 18 лет</label></p>
             <p><label><input type="checkbox" id="adult-remember"> Запомнить на этом устройстве</label><br>
-            <small id="adult-storage-hint" hidden>Включите запоминание 18+ в настройках cookie.</small>
             <small>Игры 18+ появятся в общем каталоге и жанрах для всех, кто пользуется этим браузером. Отключить можно кнопкой «Скрыть 18+».</small></p>
             <p><label><span id="adult-task"></span> <input id="adult-answer" type="number" min="0" max="10" required autofocus inputmode="numeric"></label></p>
             <p id="adult-error" role="alert"></p>
@@ -256,59 +254,14 @@
   </section>
 
   <div class="footer">
-    <p>Igri Onlain — личный проект <a href="https://github.com/jo13337/igri-onlain">на GitHub</a> · <a href="contacts.html">Контакты</a></p>
+    <p>Igri Onlain — личный проект <a href="https://github.com/jo13337/igri-onlain">на GitHub</a> · <a href="contacts.html">Контакты</a> · <a href="https://github.com/jo13337/igri-onlain/blob/main/LICENSE">Лицензия</a></p>
     <p id="footer-text"></p>
-    <nav class="legal-links" aria-label="Правила сайта">
-      <a href="privacy.html">Политика конфиденциальности</a>
-      <a href="terms.html">Условия использования</a>
-      <a href="cookies.html">Политика cookie</a>
-      <a href="rights.html">Обращения и авторские права</a>
-      <button id="footer-cookies" aria-haspopup="dialog">Изменить настройки cookie</button>
-    </nav>
   </div>
 
 </div>
 
 <button class="btn" id="btn-top" data-btn="scrollTop">↑ Наверх</button>
 
-<aside id="cookie-banner" class="retro-dialog" aria-labelledby="cookie-caption" hidden>
-  <div class="win" id="cookie-caption">Igri Onlain — Файлы cookie</div>
-  <div class="cookie-message">
-    <span aria-hidden="true">🍪</span>
-    <p>Разрешить сохранение данных и запуск плеера itch.io без повторного запроса? При отказе запомним только ваш выбор. <a href="cookies.html">О cookie</a> · <a href="privacy.html">Обработка данных</a></p>
-  </div>
-  <div class="retro-actions">
-    <button id="cookie-accept">Принять все</button>
-    <button id="cookie-reject">Отклонить</button>
-    <button id="cookie-configure" aria-haspopup="dialog">Настроить</button>
-  </div>
-</aside>
-<dialog id="cookies" class="retro-dialog" aria-labelledby="cookie-title">
-  <div class="win" id="cookie-title"><button type="button" class="fold" id="cookie-close" aria-label="Закрыть">X</button>Настройки cookie</div>
-  <form method="dialog">
-    <b>Что запоминать на этом компьютере или телефоне?</b>
-    <p>Cookie <code>io_consent</code> хранит ваш выбор 180 дней. <a href="cookies.html" target="_blank" rel="noopener">Сроки хранения</a> · <a href="privacy.html" target="_blank" rel="noopener">Обработка данных на сервере</a></p>
-    <fieldset><legend>Сохранение данных и разрешения</legend>
-      <label><input type="checkbox" value="settings"> Оформление, устройство, сортировку и вид каталога</label>
-      <label><input type="checkbox" value="favorites"> Избранные игры</label>
-      <label><input type="checkbox" value="history"> Недавние игры и число посещений</label>
-      <label><input type="checkbox" value="mail"> Прочитанные сообщения и настройки уведомлений</label>
-      <label><input type="checkbox" value="chess"> Настройки и рекорды «Шахмат ДЖО»</label>
-      <label><input type="checkbox" value="adult"> Выбор «Запомнить» в разделе 18+</label>
-      <label><input type="checkbox" value="ads"> Показанные баннеры до закрытия вкладки</label>
-      <label><input type="checkbox" value="itch"> Загружать плеер itch.io без повторного запроса</label>
-    </fieldset>
-    <p>При отключении категории сайт удалит её ранее разрешённые данные. У внешних игр свои настройки cookie.</p>
-    <div class="retro-actions"><button value="save">Сохранить выбор</button><button value="none">Отклонить</button><button value="all">Принять все</button></div>
-  </form>
-</dialog>
-<dialog id="itch-prompt" class="retro-dialog" aria-labelledby="itch-title">
-  <div class="win" id="itch-title">Внешняя игра — itch.io</div>
-  <form method="dialog">
-    Загрузить игру в плеере сайта? Сервис itch.io получит ваш IP-адрес и может использовать собственные cookie.
-    <div class="retro-actions"><button value="cancel">Отмена</button><button value="allow">Разрешить один раз</button></div>
-  </form>
-</dialog>
 <dialog id="viewer" class="retro-dialog" aria-labelledby="viewer-title">
   <div class="win"><button id="viewer-close" class="fold" aria-label="Закрыть">X</button><b id="viewer-title"></b></div>
   <div id="viewer-media"></div>
@@ -348,13 +301,13 @@
   <div class="greeting"><strong role="status"></strong><span></span></div>
   <button type="button" id="dismiss-party" class="btn">Закрыть ×</button>
 </div>
-<script src="privacy.js?v=139"></script>
+<script src="storage.js?v=141"></script>
 <script src="holidays.js?v=137"></script>
-<script src="config.js?v=140"></script>
+<script src="config.js?v=141"></script>
 <script src="portal.js?v=132"></script>
 <script src="voting.js?v=126"></script>
 <script src="seasons.js?v=115"></script>
 <script src="gallery.js?v=137"></script>
-<script src="site.js?v=138"></script>
+<script src="site.js?v=141"></script>
 </body>
 </html>
