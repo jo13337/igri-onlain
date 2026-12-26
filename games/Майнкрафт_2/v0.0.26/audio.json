@@ -1,0 +1,331 @@
+{
+  "audio/effects/bedrustle": [
+    "audio/effects/bedrustle/01.mp3",
+    "audio/effects/bedrustle/02.mp3"
+  ],
+  "audio/effects/belljingle": [
+    "audio/effects/belljingle/01.mp3"
+  ],
+  "audio/effects/cuminflation": [
+    "audio/effects/cuminflation/01.mp3"
+  ],
+  "audio/effects/eat": [
+    "audio/effects/eat/01.mp3",
+    "audio/effects/eat/02.mp3",
+    "audio/effects/eat/03.mp3"
+  ],
+  "audio/effects/jump": [
+    "audio/effects/jump/01.mp3"
+  ],
+  "audio/effects/plob": [
+    "audio/effects/plob/01.mp3"
+  ],
+  "audio/effects/pounding": [
+    "audio/effects/pounding/01.mp3",
+    "audio/effects/pounding/02.mp3",
+    "audio/effects/pounding/03.mp3",
+    "audio/effects/pounding/04.mp3",
+    "audio/effects/pounding/05.mp3",
+    "audio/effects/pounding/06.mp3",
+    "audio/effects/pounding/07.mp3",
+    "audio/effects/pounding/08.mp3",
+    "audio/effects/pounding/09.mp3",
+    "audio/effects/pounding/10.mp3",
+    "audio/effects/pounding/11.mp3",
+    "audio/effects/pounding/12.mp3",
+    "audio/effects/pounding/13.mp3",
+    "audio/effects/pounding/14.mp3",
+    "audio/effects/pounding/15.mp3",
+    "audio/effects/pounding/16.mp3",
+    "audio/effects/pounding/17.mp3",
+    "audio/effects/pounding/18.mp3",
+    "audio/effects/pounding/19.mp3",
+    "audio/effects/pounding/20.mp3",
+    "audio/effects/pounding/21.mp3",
+    "audio/effects/pounding/22.mp3",
+    "audio/effects/pounding/23.mp3",
+    "audio/effects/pounding/24.mp3",
+    "audio/effects/pounding/25.mp3",
+    "audio/effects/pounding/26.mp3",
+    "audio/effects/pounding/27.mp3",
+    "audio/effects/pounding/28.mp3",
+    "audio/effects/pounding/29.mp3",
+    "audio/effects/pounding/30.mp3",
+    "audio/effects/pounding/31.mp3",
+    "audio/effects/pounding/32.mp3",
+    "audio/effects/pounding/33.mp3",
+    "audio/effects/pounding/34.mp3",
+    "audio/effects/pounding/35.mp3",
+    "audio/effects/pounding/36.mp3"
+  ],
+  "audio/effects/slap": [
+    "audio/effects/slap/01.mp3",
+    "audio/effects/slap/02.mp3"
+  ],
+  "audio/effects/slide": [
+    "audio/effects/slide/01.mp3",
+    "audio/effects/slide/02.mp3",
+    "audio/effects/slide/03.mp3",
+    "audio/effects/slide/04.mp3",
+    "audio/effects/slide/05.mp3",
+    "audio/effects/slide/06.mp3",
+    "audio/effects/slide/07.mp3"
+  ],
+  "audio/effects/smallinserts": [
+    "audio/effects/smallinserts/01.mp3",
+    "audio/effects/smallinserts/02.mp3",
+    "audio/effects/smallinserts/03.mp3",
+    "audio/effects/smallinserts/04.mp3",
+    "audio/effects/smallinserts/05.mp3"
+  ],
+  "audio/effects/touch": [
+    "audio/effects/touch/01.mp3",
+    "audio/effects/touch/02.mp3"
+  ],
+  "audio/voices/chel/aftersessionmoan": [
+    "audio/voices/chel/aftersessionmoan/01.mp3",
+    "audio/voices/chel/aftersessionmoan/02.mp3",
+    "audio/voices/chel/aftersessionmoan/03.mp3",
+    "audio/voices/chel/aftersessionmoan/04.mp3",
+    "audio/voices/chel/aftersessionmoan/05.mp3"
+  ],
+  "audio/voices/chel/ahh": [
+    "audio/voices/chel/ahh/01.mp3",
+    "audio/voices/chel/ahh/02.mp3",
+    "audio/voices/chel/ahh/03.mp3",
+    "audio/voices/chel/ahh/04.mp3",
+    "audio/voices/chel/ahh/05.mp3",
+    "audio/voices/chel/ahh/06.mp3",
+    "audio/voices/chel/ahh/07.mp3",
+    "audio/voices/chel/ahh/08.mp3",
+    "audio/voices/chel/ahh/09.mp3",
+    "audio/voices/chel/ahh/10.mp3"
+  ],
+  "audio/voices/chel/bjmoan": [
+    "audio/voices/chel/bjmoan/01.mp3",
+    "audio/voices/chel/bjmoan/02.mp3",
+    "audio/voices/chel/bjmoan/03.mp3",
+    "audio/voices/chel/bjmoan/04.mp3",
+    "audio/voices/chel/bjmoan/05.mp3",
+    "audio/voices/chel/bjmoan/06.mp3",
+    "audio/voices/chel/bjmoan/07.mp3",
+    "audio/voices/chel/bjmoan/08.mp3",
+    "audio/voices/chel/bjmoan/09.mp3",
+    "audio/voices/chel/bjmoan/10.mp3",
+    "audio/voices/chel/bjmoan/11.mp3",
+    "audio/voices/chel/bjmoan/12.mp3",
+    "audio/voices/chel/bjmoan/13.mp3"
+  ],
+  "audio/voices/chel/giggle": [
+    "audio/voices/chel/giggle/01.mp3",
+    "audio/voices/chel/giggle/02.mp3",
+    "audio/voices/chel/giggle/03.mp3",
+    "audio/voices/chel/giggle/04.mp3",
+    "audio/voices/chel/giggle/05.mp3"
+  ],
+  "audio/voices/chel/happyoh": [
+    "audio/voices/chel/happyoh/01.mp3",
+    "audio/voices/chel/happyoh/02.mp3",
+    "audio/voices/chel/happyoh/03.mp3"
+  ],
+  "audio/voices/chel/heavybreathing": [
+    "audio/voices/chel/heavybreathing/01.mp3",
+    "audio/voices/chel/heavybreathing/02.mp3",
+    "audio/voices/chel/heavybreathing/03.mp3",
+    "audio/voices/chel/heavybreathing/04.mp3",
+    "audio/voices/chel/heavybreathing/05.mp3",
+    "audio/voices/chel/heavybreathing/06.mp3",
+    "audio/voices/chel/heavybreathing/07.mp3",
+    "audio/voices/chel/heavybreathing/08.mp3",
+    "audio/voices/chel/heavybreathing/09.mp3"
+  ],
+  "audio/voices/chel/hmph": [
+    "audio/voices/chel/hmph/01.mp3",
+    "audio/voices/chel/hmph/02.mp3",
+    "audio/voices/chel/hmph/03.mp3",
+    "audio/voices/chel/hmph/04.mp3"
+  ],
+  "audio/voices/chel/huh": [
+    "audio/voices/chel/huh/01.mp3",
+    "audio/voices/chel/huh/02.mp3"
+  ],
+  "audio/voices/chel/lightbreathing": [
+    "audio/voices/chel/lightbreathing/01.mp3",
+    "audio/voices/chel/lightbreathing/02.mp3",
+    "audio/voices/chel/lightbreathing/03.mp3",
+    "audio/voices/chel/lightbreathing/04.mp3",
+    "audio/voices/chel/lightbreathing/05.mp3",
+    "audio/voices/chel/lightbreathing/06.mp3",
+    "audio/voices/chel/lightbreathing/07.mp3",
+    "audio/voices/chel/lightbreathing/08.mp3"
+  ],
+  "audio/voices/chel/lipsound": [
+    "audio/voices/chel/lipsound/01.mp3",
+    "audio/voices/chel/lipsound/02.mp3",
+    "audio/voices/chel/lipsound/03.mp3",
+    "audio/voices/chel/lipsound/04.mp3",
+    "audio/voices/chel/lipsound/05.mp3",
+    "audio/voices/chel/lipsound/06.mp3",
+    "audio/voices/chel/lipsound/07.mp3",
+    "audio/voices/chel/lipsound/08.mp3",
+    "audio/voices/chel/lipsound/09.mp3",
+    "audio/voices/chel/lipsound/10.mp3"
+  ],
+  "audio/voices/chel/mmm": [
+    "audio/voices/chel/mmm/01.mp3",
+    "audio/voices/chel/mmm/02.mp3",
+    "audio/voices/chel/mmm/03.mp3",
+    "audio/voices/chel/mmm/04.mp3",
+    "audio/voices/chel/mmm/05.mp3",
+    "audio/voices/chel/mmm/06.mp3",
+    "audio/voices/chel/mmm/07.mp3",
+    "audio/voices/chel/mmm/08.mp3",
+    "audio/voices/chel/mmm/09.mp3"
+  ],
+  "audio/voices/chel/moan": [
+    "audio/voices/chel/moan/01.mp3",
+    "audio/voices/chel/moan/02.mp3",
+    "audio/voices/chel/moan/03.mp3",
+    "audio/voices/chel/moan/04.mp3",
+    "audio/voices/chel/moan/05.mp3",
+    "audio/voices/chel/moan/06.mp3",
+    "audio/voices/chel/moan/07.mp3",
+    "audio/voices/chel/moan/08.mp3",
+    "audio/voices/chel/moan/09.mp3"
+  ],
+  "audio/voices/chel/sadoh": [
+    "audio/voices/chel/sadoh/01.mp3",
+    "audio/voices/chel/sadoh/02.mp3"
+  ],
+  "audio/voices/chel/sigh": [
+    "audio/voices/chel/sigh/01.mp3",
+    "audio/voices/chel/sigh/02.mp3"
+  ],
+  "audio/voices/jenny/aftersessionmoan": [
+    "audio/voices/jenny/aftersessionmoan/01.mp3",
+    "audio/voices/jenny/aftersessionmoan/02.mp3",
+    "audio/voices/jenny/aftersessionmoan/03.mp3",
+    "audio/voices/jenny/aftersessionmoan/04.mp3",
+    "audio/voices/jenny/aftersessionmoan/05.mp3"
+  ],
+  "audio/voices/jenny/ahh": [
+    "audio/voices/jenny/ahh/01.mp3",
+    "audio/voices/jenny/ahh/02.mp3",
+    "audio/voices/jenny/ahh/03.mp3",
+    "audio/voices/jenny/ahh/04.mp3",
+    "audio/voices/jenny/ahh/05.mp3",
+    "audio/voices/jenny/ahh/06.mp3",
+    "audio/voices/jenny/ahh/07.mp3",
+    "audio/voices/jenny/ahh/08.mp3",
+    "audio/voices/jenny/ahh/09.mp3",
+    "audio/voices/jenny/ahh/10.mp3"
+  ],
+  "audio/voices/jenny/bjmoan": [
+    "audio/voices/jenny/bjmoan/01.mp3",
+    "audio/voices/jenny/bjmoan/02.mp3",
+    "audio/voices/jenny/bjmoan/03.mp3",
+    "audio/voices/jenny/bjmoan/04.mp3",
+    "audio/voices/jenny/bjmoan/05.mp3",
+    "audio/voices/jenny/bjmoan/06.mp3",
+    "audio/voices/jenny/bjmoan/07.mp3",
+    "audio/voices/jenny/bjmoan/08.mp3",
+    "audio/voices/jenny/bjmoan/09.mp3",
+    "audio/voices/jenny/bjmoan/10.mp3",
+    "audio/voices/jenny/bjmoan/11.mp3",
+    "audio/voices/jenny/bjmoan/12.mp3",
+    "audio/voices/jenny/bjmoan/13.mp3"
+  ],
+  "audio/voices/jenny/giggle": [
+    "audio/voices/jenny/giggle/01.mp3",
+    "audio/voices/jenny/giggle/02.mp3",
+    "audio/voices/jenny/giggle/03.mp3",
+    "audio/voices/jenny/giggle/04.mp3",
+    "audio/voices/jenny/giggle/05.mp3"
+  ],
+  "audio/voices/jenny/happyoh": [
+    "audio/voices/jenny/happyoh/01.mp3",
+    "audio/voices/jenny/happyoh/02.mp3",
+    "audio/voices/jenny/happyoh/03.mp3"
+  ],
+  "audio/voices/jenny/heavybreathing": [
+    "audio/voices/jenny/heavybreathing/01.mp3",
+    "audio/voices/jenny/heavybreathing/02.mp3",
+    "audio/voices/jenny/heavybreathing/03.mp3",
+    "audio/voices/jenny/heavybreathing/04.mp3",
+    "audio/voices/jenny/heavybreathing/05.mp3",
+    "audio/voices/jenny/heavybreathing/06.mp3",
+    "audio/voices/jenny/heavybreathing/07.mp3",
+    "audio/voices/jenny/heavybreathing/08.mp3"
+  ],
+  "audio/voices/jenny/hmph": [
+    "audio/voices/jenny/hmph/01.mp3",
+    "audio/voices/jenny/hmph/02.mp3",
+    "audio/voices/jenny/hmph/03.mp3",
+    "audio/voices/jenny/hmph/04.mp3"
+  ],
+  "audio/voices/jenny/huh": [
+    "audio/voices/jenny/huh/01.mp3",
+    "audio/voices/jenny/huh/02.mp3"
+  ],
+  "audio/voices/jenny/lightbreathing": [
+    "audio/voices/jenny/lightbreathing/01.mp3",
+    "audio/voices/jenny/lightbreathing/02.mp3",
+    "audio/voices/jenny/lightbreathing/03.mp3",
+    "audio/voices/jenny/lightbreathing/04.mp3",
+    "audio/voices/jenny/lightbreathing/05.mp3",
+    "audio/voices/jenny/lightbreathing/06.mp3",
+    "audio/voices/jenny/lightbreathing/07.mp3",
+    "audio/voices/jenny/lightbreathing/08.mp3",
+    "audio/voices/jenny/lightbreathing/09.mp3",
+    "audio/voices/jenny/lightbreathing/10.mp3",
+    "audio/voices/jenny/lightbreathing/11.mp3",
+    "audio/voices/jenny/lightbreathing/12.mp3"
+  ],
+  "audio/voices/jenny/lipsound": [
+    "audio/voices/jenny/lipsound/01.mp3",
+    "audio/voices/jenny/lipsound/02.mp3",
+    "audio/voices/jenny/lipsound/03.mp3",
+    "audio/voices/jenny/lipsound/04.mp3",
+    "audio/voices/jenny/lipsound/05.mp3",
+    "audio/voices/jenny/lipsound/06.mp3",
+    "audio/voices/jenny/lipsound/07.mp3",
+    "audio/voices/jenny/lipsound/08.mp3",
+    "audio/voices/jenny/lipsound/09.mp3",
+    "audio/voices/jenny/lipsound/10.mp3"
+  ],
+  "audio/voices/jenny/mmm": [
+    "audio/voices/jenny/mmm/01.mp3",
+    "audio/voices/jenny/mmm/02.mp3",
+    "audio/voices/jenny/mmm/03.mp3",
+    "audio/voices/jenny/mmm/04.mp3",
+    "audio/voices/jenny/mmm/05.mp3",
+    "audio/voices/jenny/mmm/06.mp3",
+    "audio/voices/jenny/mmm/07.mp3",
+    "audio/voices/jenny/mmm/08.mp3",
+    "audio/voices/jenny/mmm/09.mp3"
+  ],
+  "audio/voices/jenny/moan": [
+    "audio/voices/jenny/moan/01.mp3",
+    "audio/voices/jenny/moan/02.mp3",
+    "audio/voices/jenny/moan/03.mp3",
+    "audio/voices/jenny/moan/04.mp3",
+    "audio/voices/jenny/moan/05.mp3",
+    "audio/voices/jenny/moan/06.mp3",
+    "audio/voices/jenny/moan/07.mp3",
+    "audio/voices/jenny/moan/08.mp3"
+  ],
+  "audio/voices/jenny/sadoh": [
+    "audio/voices/jenny/sadoh/01.mp3",
+    "audio/voices/jenny/sadoh/02.mp3"
+  ],
+  "audio/voices/jenny/sigh": [
+    "audio/voices/jenny/sigh/01.mp3",
+    "audio/voices/jenny/sigh/02.mp3"
+  ],
+  "audio/effects/flap": [
+    "audio/effects/flap/flap0.ogg",
+    "audio/effects/flap/flap1.ogg",
+    "audio/effects/flap/flap2.ogg",
+    "audio/effects/flap/flap3.ogg"
+  ]
+}

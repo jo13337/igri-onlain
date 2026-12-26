@@ -1,0 +1,33 @@
+Mine 2 · 0.0.26
+
+voices/jenny — Дженни (Jenny)
+voices/chel — Лилит (Ellie)
+effects — общие эффекты
+
+Для замены записи положите файл в нужную папку и обновите страницу через server.py.
+Поддерживаются MP3, OGG, WAV, M4A и WebM, если формат читает ваш браузер.
+Номера файлов произвольные. Каждый вариант звучит один раз за цикл.
+Чтобы заменить звук одной сцены, создайте, например, voices/jenny/scenes/rear/reaction.
+Названия сцен и действий перечислены в js/channels.js, привязки — в js/engine.js.
+
+Голоса
+huh — приветствие
+happyoh — взмах руки и уровень дружбы
+giggle — поглаживание и следование
+hmph — остановка
+sigh — прощание и потягивание
+mmm — смущение и начало сцены
+sadoh — прерывание
+lightbreathing, heavybreathing — дыхание
+lipsound, bjmoan — отдельные записи для сцены mouth
+moan, ahh, aftersessionmoan — реакции и завершение
+
+Эффекты
+bedrustle — кровать
+belljingle — повышение уровня
+plob — интерфейс и камера
+flap — смена одежды (OGG), slide — резерв
+touch — прикосновение
+jump — прыжок
+eat — еда
+smallinserts, pounding, slap, cuminflation — звуки движения и финала

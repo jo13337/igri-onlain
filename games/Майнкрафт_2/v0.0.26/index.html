@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mine 2 — Сосновая долина</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles/main.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./three/build/three.module.min.js",
+        "three/addons/": "./three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="entry">
+    <div class="brand">
+      <svg viewBox="0 0 160 58" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="80" cy="23" r="13" fill="currentColor" stroke="none"/>
+        <path d="M4 50H42L70 19L95 47M80 30L94 16L123 50H156M58 33L48 26L25 50M108 33L116 28L137 50M60 50H102M80 2V6M56 9L60 13M104 9L100 13"/>
+      </svg>
+      <h1>Mine 2</h1><div class="subtitle">Сосновая долина</div>
+      <nav>
+        <button id="play" class="btn-primary"><span>Играть</span><span>→</span></button>
+        <button id="options">Настройки<kbd>O</kbd></button>
+        <button id="guide">Управление<kbd>?</kbd></button>
+      </nav>
+    </div>
+    <footer>Mine 2 &nbsp; / &nbsp; 0.0.26</footer>
+    <div class="time-switch" aria-label="Время суток"><button data-sky="day">День</button><button data-sky="dusk">Закат</button><button data-sky="night">Ночь</button></div>
+  </main>
+  <div id="scene-card" hidden>
+    <strong></strong><div class="steps"><i class="lit"></i></div><div class="cue"></div>
+    <small>F5 · Вид　 V · План　 O · Настройки　 Esc · Выход</small>
+  </div>
+  <script>
+    if (location.protocol === 'file:') document.getElementById('entry').textContent = 'Запустите server.py из папки игры';
+  </script>
+  <div id="sleep-fade" aria-hidden="true"></div>
+  <div id="nameplates-layer"></div>
+  <div id="crosshair" aria-hidden="true"></div>
+  <div id="interact-prompt" class="hidden"></div>
+  <div id="toast-container"></div>
+
+  <aside id="status-hud" class="hud-panel">
+    <div class="hud-title">Сосновая долина &nbsp; / &nbsp; <span id="period"></span></div>
+    <div id="status-content">Загрузка деревни...</div>
+  </aside>
+
+  <aside id="rig-debug-hud" class="hud-panel hidden">
+    <div class="hud-title">Rig Debug (jenny.glb / chel.glb)</div>
+    <pre id="rig-debug-content"></pre>
+  </aside>
+
+  <div id="extinguisher-hud" class="hud-panel">
+    <div class="extinguisher-header">
+      <span>Огнетушитель [Q]</span>
+      <span id="extinguisher-value">0 / 500 (0%)</span>
+    </div>
+    <div class="extinguisher-track">
+      <div id="extinguisher-bar" style="width: 0%;"></div>
+    </div>
+  </div>
+
+  <section id="dialogue-box" class="modal-panel hidden" role="dialog" aria-label="Диалог">
+    <div class="dialogue-header">
+      <div class="header-title-wrap">
+        <div id="dialogue-npc-avatar" class="npc-avatar">Д</div>
+        <div>
+          <h2 id="dialogue-npc-name">NPC</h2>
+          <span id="dialogue-bond-info" class="badge">Дружба: Ур. 1</span>
+          <progress id="bond-meter" aria-label="Дружба до следующего уровня"></progress>
+        </div>
+      </div>
+      <button id="btn-dialogue-close" type="button" class="btn-icon" title="Закрыть">✕</button>
+    </div>
+    <p id="dialogue-text" class="dialogue-text"></p>
+    <div id="dialogue-options" class="dialogue-options"></div>
+  </section>
+
+  <section id="settings-panel" class="modal-panel hidden" role="dialog" aria-label="Настройки">
+    <div class="settings-header">
+      <div>
+        <h2>Настройки</h2>
+        <span class="settings-subtitle">Изменения сохраняются автоматически</span>
+      </div>
+      <button id="btn-settings-close" type="button" class="btn-icon" title="Закрыть">✕</button>
+    </div>
+    <div class="settings-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="animations">Анимации</button>
+      <button type="button" class="tab-btn" data-tab="profiles">Сцены</button>
+      <button type="button" class="tab-btn" data-tab="abilities">Рука</button>
+      <button type="button" class="tab-btn" data-tab="graphics">Графика</button>
+      <button type="button" class="tab-btn" data-tab="sound">Звук</button>
+      <button type="button" class="tab-btn" data-tab="keys">Клавиши</button>
+    </div>
+    <div class="settings-body">
+      <div class="tab-pane" data-pane="profiles">
+        <label class="setting-row">Сцена<select id="profile-scene"></select></label>
+        <p class="profile-help">Камера и тело двигаются отдельно. Отрицательные значения меняют направление.</p>
+        <label class="setting-row range-row"><span>Длина от основания · <strong class="length-value">49</strong> см</span><input type="range" data-setting="armLength" min="15" max="60" step="1"></label><div class="visibility-controls"></div>
+        <div id="profile-fields"></div>
+        <p class="profile-help" id="mouth-limit" hidden>Глубина ограничена длиной от основания. Отступ и смещение тела учитываются отдельно.</p>
+        <label class="setting-row peak-row">Показать пик движения<input id="profile-peak" type="checkbox"></label>
+        <p class="profile-help outside">Нажмите O во время сцены для предпросмотра на паузе.</p>
+        <div class="profile-tools">
+          <button id="profile-download">Скачать JSON</button><button id="profile-copy">Копировать JSON</button>
+          <button id="profile-load">Загрузить JSON</button><button id="profile-reset">Сбросить сцену</button>
+        </div>
+        <input hidden type="file" id="profile-file" accept=".json,application/json">
+        <div role="status" id="profile-status"></div>
+      </div><div class="tab-pane" data-pane="keys">    <div class="controls-hint">
+      <span><b>F5</b> — сменить вид</span><span><b>Shift + мышь</b> — поворот тела в сцене</span><span><b>WASD</b> — ходьба</span>
+      <span><b>Shift</b> — бег</span>
+      <span><b>C / Ctrl</b> — присед</span>
+      <span><b>Space</b> — прыжок</span>
+      <span><b>E</b> — говорить</span>
+      <span><b>ЛКМ</b> — погладить</span>
+      <span><b>F</b> — следовать</span>
+      <span><b>B</b> — уложить / поднять</span>
+      <span><b>V</b> — перевернуть (сон)</span>
+      <span><b>R</b> — лечь спать</span>
+      <span><b>Q</b> — огнетушитель</span>
+      <span><b>O</b> — настройки</span>
+      <span><b>T / 1-3</b> — время суток</span>
+      <span><b>G</b> — в центр</span>
+      <span><b>H</b> — скрыть HUD</span>
+      <span><b>M</b> — звук</span>
+    </div>
+</div>
+      <div class="tab-pane active" data-pane="animations">
+        <label class="setting-row"><span>Процедурные анимации NPC</span><input type="checkbox" id="setting-npcAnimations" data-setting="npcAnimations" /></label>
+        <label class="setting-row"><span>Анимация ног при ходьбе</span><input type="checkbox" id="setting-animWalkLegs" data-setting="animWalkLegs" /></label>
+        <label class="setting-row"><span>Анимация рук и предплечий</span><input type="checkbox" id="setting-animArms" data-setting="animArms" /></label>
+        <label class="setting-row"><span>Дыхание торса и таза</span><input type="checkbox" id="setting-animTorsoBreath" data-setting="animTorsoBreath" /></label>
+        <label class="setting-row"><span>Поворот головы на игрока</span><input type="checkbox" id="setting-animHeadLook" data-setting="animHeadLook" /></label>
+        <label class="setting-row"><span>Реакции NPC (радость / пена / сон)</span><input type="checkbox" id="setting-animReactions" data-setting="animReactions" /></label>
+        <label class="setting-row"><span>Мимика лица (моргание, улыбка, румянец)</span><input type="checkbox" id="setting-animExpressions" data-setting="animExpressions" /></label>
+        <label class="setting-row"><span>Вторичная физика (волосы, корпус, бёдра)</span><input type="checkbox" id="setting-animSecondary" data-setting="animSecondary" /></label>
+        <label class="setting-row"><span>Анимация животных (овцы и свиньи)</span><input type="checkbox" id="setting-animAnimals" data-setting="animAnimals" /></label>
+        <label class="setting-row"><span>Покачивание камеры при ходьбе</span><input type="checkbox" id="setting-viewBobbing" data-setting="viewBobbing" /></label>
+        <label class="setting-row range-row"><span>Скорость анимаций: <strong id="val-animSpeed">1.0</strong></span><input type="range" id="setting-animSpeed" data-setting="animSpeed" min="0.5" max="2.0" step="0.05" /></label>
+        <label class="setting-row range-row"><span>Интенсивность анимаций: <strong id="val-animIntensity">1.0</strong></span><input type="range" id="setting-animIntensity" data-setting="animIntensity" min="0.2" max="1.8" step="0.05" /></label>
+        <label class="setting-row"><span>Отладка процедурного рига</span><input type="checkbox" id="setting-debugRigInfo" data-setting="debugRigInfo" /></label>
+        <label class="setting-row"><span>Развернуть модели NPC на 180°</span><input type="checkbox" id="setting-flipModelFacing" data-setting="flipModelFacing" /></label>
+      </div>
+      <div class="tab-pane" data-pane="abilities"><div class="visibility-controls"></div><label class="setting-row range-row"><span>Длина от основания · <strong class="length-value">49</strong> см</span><input type="range" data-setting="armLength" min="15" max="60" step="1"></label>
+        <label class="setting-row"><span>Третья рука-мутация (огнетушитель)</span><input type="checkbox" id="setting-mutationThirdArm" data-setting="mutationThirdArm" /></label>
+        <label class="setting-row range-row"><span>Дальность распыления [Q]: <strong id="val-extinguisherRange">12</strong> м</span><input type="range" id="setting-extinguisherRange" data-setting="extinguisherRange" min="8" max="18" step="0.5" /></label>
+        <label class="setting-row"><span>Следы пены на поверхностях</span><input type="checkbox" id="setting-foamTracesEnabled" data-setting="foamTracesEnabled" /></label>
+      </div>
+      <div class="tab-pane" data-pane="graphics">
+        <label class="setting-row range-row"><span>Поле зрения (FOV): <strong id="val-fov">72</strong>°</span><input type="range" id="setting-fov" data-setting="fov" min="55" max="105" step="1" /></label>
+        <label class="setting-row range-row"><span>Чувствительность мыши: <strong id="val-mouseSensitivity">1.0</strong></span><input type="range" id="setting-mouseSensitivity" data-setting="mouseSensitivity" min="0.3" max="2.5" step="0.05" /></label>
+        <label class="setting-row"><span>Качество теней</span><select id="setting-shadowQuality" data-setting="shadowQuality"><option value="high">Высокое</option><option value="medium">Среднее</option><option value="off">Выкл</option></select></label>
+        <label class="setting-row"><span>Дальность прорисовки</span><select id="setting-renderDistance" data-setting="renderDistance"><option value="far">Дальняя</option><option value="medium">Средняя</option><option value="near">Ближняя</option></select></label>
+        <label class="setting-row"><span>Время суток</span><select id="setting-timePreset" data-setting="timePreset"><option value="day">День</option><option value="dusk">Закат</option><option value="night">Ночь</option></select></label>
+        <label class="setting-row"><span>Показывать плашки имён над NPC</span><input type="checkbox" id="setting-showNameplates" data-setting="showNameplates" /></label>
+      </div>
+      <div class="tab-pane" data-pane="sound">
+        <label class="setting-row"><span>Звуковые эффекты</span><input type="checkbox" id="setting-soundEnabled" data-setting="soundEnabled" /></label>
+        <label class="setting-row range-row"><span>Общая громкость: <strong id="val-masterVolume">0.75</strong></span><input type="range" id="setting-masterVolume" data-setting="masterVolume" min="0" max="1" step="0.05" /></label>
+        <section id="mixer">
+          <p class="profile-help">Уровни персонажа, сцены и действия применяются вместе. 0% отключает выбранный звук.</p>
+          <button id="reset-mixer" type="button" class="btn-secondary">Сбросить уровни микшера</button>
+        </section>
+      </div>
+    </div>
+    <div class="settings-footer">
+      <button id="btn-reset-settings" type="button" class="btn-secondary">Вернуть исходные</button>
+      <button id="btn-settings-done" type="button" class="btn-primary">Готово</button>
+    </div>
+  </section>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
